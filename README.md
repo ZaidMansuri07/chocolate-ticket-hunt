@@ -69,7 +69,7 @@ The check runs in the player's browser, so a determined player can get around it
 
 ## CrazyGames build
 
-`node tools/build-crazygames.mjs` writes `build/crazygames/` and `build/chocolate-ticket-hunt-crazygames.zip` (Windows, uses the built-in `tar`). That copy loads the CrazyGames SDK, tells it when play starts and stops, uses its device type to pick keyboard or touch controls, and saves through the SDK's Data module (so the game starts once the SDK is ready, and a logged-in player's factory follows them between devices). It leaves out the play counts, the Classic 2D link, the privacy and terms links (CrazyGames has its own), the ideas form and gift codes (links out of the game aren't allowed there) and, while the game is on Basic Launch where ads are off, the Bonus button. Run `BONUS=1 node tools/build-crazygames.mjs` to keep the Bonus button once ads are allowed.
+`node tools/build-crazygames.mjs` writes `build/crazygames/` and `build/chocolate-ticket-hunt-crazygames.zip` (Windows, uses the built-in `tar`). That copy loads the CrazyGames SDK, tells it when play starts and stops, uses its device type to pick keyboard or touch controls, and saves through the SDK's Data module (so the game starts once the SDK is ready, and a logged-in player's factory follows them between devices). It leaves out the play counts, the Classic 2D link, the privacy and terms links (CrazyGames has its own), the ideas form, gift codes and the studio's Instagram and X links (links out of the game aren't allowed there) and, while the game is on Basic Launch where ads are off, the Bonus button. Run `BONUS=1 node tools/build-crazygames.mjs` to keep the Bonus button once ads are allowed.
 
 ## Privacy and terms
 
