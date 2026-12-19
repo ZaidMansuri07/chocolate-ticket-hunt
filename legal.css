@@ -1,0 +1,21 @@
+/* Shared look for privacy.html and terms.html */
+:root{color-scheme:dark;--bg:#2a160e;--panel:#3b2116;--line:#5a3424;--ink:#fbeee0;--mute:#d9bba5;--gold:#f5c542;--pink:#ff5d8f}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-wrap:break-word}
+.awning{height:28px;background:repeating-linear-gradient(90deg,var(--pink) 0 44px,#fff3e6 44px 88px);border-bottom:5px solid #c23a66}
+.page{max-width:720px;margin:0 auto;padding:20px max(18px,5vw) 56px}
+h1,h2{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;letter-spacing:.01em;line-height:1.2;color:var(--gold)}
+h1{font-size:clamp(34px,8vw,46px);margin:8px 0 4px}
+h2{font-size:24px;margin:30px 0 6px}
+p,li{margin:0 0 12px}
+ul{padding-left:22px}
+a{color:var(--gold);text-underline-offset:3px}
+a:hover{color:#ffe08a}
+a:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:4px}
+.top a{display:inline-flex;align-items:center;min-height:44px;font-weight:800}
+.date{color:var(--mute);font-size:15px;margin-bottom:18px}
+.short{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:2px 20px 6px;margin:18px 0 6px}
+.short h2{margin-top:16px}
+.links{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--mute);font-size:15px}
+.links a{display:inline-block;padding:10px 2px}

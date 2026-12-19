@@ -1,0 +1,26 @@
+Chocolate ticket hunt
+Copyright (c) 2026 ZaidMansuri07 (https://github.com/ZaidMansuri07)
+All rights reserved.
+
+This game is not open source. Its code, art, text and design belong to the
+copyright holder.
+
+You may play the game at https://chocolate-ticket-hunt.pages.dev and read
+this code on GitHub. Under GitHub's Terms of Service, GitHub users may also
+view and fork this public repository on GitHub.
+
+You may share links to the game and publish videos, streams and screenshots
+of yourself playing it, including on channels that earn money.
+
+No other permission is granted. You may not copy, modify, host, re-upload,
+publish, sell or distribute this game or its code, in whole or in part,
+without written permission from the copyright holder.
+
+Parts made by others keep their own licenses:
+
+- three.js (lib/three.min.js): MIT License, Copyright (c) 2010-2023
+  three.js authors. See lib/three-LICENSE.txt.
+- Lilita One font (fonts/lilita-one-*.woff2): SIL Open Font License 1.1,
+  Copyright (c) 2011 Juan Montoreano. See fonts/OFL-LilitaOne.txt.
+- Nunito font (fonts/nunito-*.woff2): SIL Open Font License 1.1,
+  Copyright 2014 The Nunito Project Authors. See fonts/OFL-Nunito.txt.

@@ -29,10 +29,35 @@ Plain HTML, CSS and JavaScript with no build step.
 - `js/physics.js`: light physics for loose boxes and flying scraps
 - `js/audio.js`: sound effects and music made with WebAudio
 - `js/ads.js`: rewarded-ad bonuses (test mode; uses the CrazyGames SDK when available)
+- `js/stats.js`: anonymous daily play counts, sent only from the official site
+- `functions/api/count.js`: the server side of those counts, a Cloudflare Pages Function that adds to daily totals in a D1 database (`schema.sql` creates the table)
 - `lib/three.min.js`: [Three.js](https://threejs.org) r149, MIT license (see `lib/three-LICENSE.txt`)
+- `fonts/`: the Lilita One and Nunito fonts, hosted with the game (SIL Open Font License, see the `OFL-*.txt` files)
+- `privacy.html`, `terms.html`, `legal.css`: privacy policy and terms of use
 
 To run it locally, serve the folder with any static web server and open `index.html`.
 
 ## Hosting
 
-Static files on Cloudflare Pages (free plan).
+Cloudflare Pages and D1, both on the free plan. To deploy, copy the site files into `dist/`, then run Wrangler from this folder (`wrangler.toml` connects the counts endpoint to the database):
+
+```
+mkdir dist
+cp -r index.html classic.html privacy.html terms.html legal.css js lib fonts dist/
+npx wrangler pages deploy --branch main
+```
+
+To see the play counts:
+
+```
+npx wrangler d1 execute chocolate-ticket-hunt --remote --command "SELECT day, event, n FROM counts ORDER BY day DESC, event"
+```
+
+## Privacy and terms
+
+- [Privacy policy](https://chocolate-ticket-hunt.pages.dev/privacy): no accounts, no cookies and no tracking. Saves stay in the player's browser.
+- [Terms of use](https://chocolate-ticket-hunt.pages.dev/terms)
+
+## License
+
+All rights reserved; see [LICENSE](LICENSE). The code is public to read, not to reuse. Parts made by others keep their own licenses: three.js (MIT) and the Lilita One and Nunito fonts (SIL Open Font License).

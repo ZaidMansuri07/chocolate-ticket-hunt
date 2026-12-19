@@ -1,0 +1,11 @@
+# Cloudflare Pages settings for `npx wrangler pages deploy` (see README).
+# The site files are copied into dist/ first; functions/ adds the /api/count endpoint.
+name = "chocolate-ticket-hunt"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+# Daily totals for the anonymous play counts (table in schema.sql).
+[[d1_databases]]
+binding = "DB"
+database_name = "chocolate-ticket-hunt"
+database_id = "e6b8c584-2d63-48fc-ba21-d13ab361216e"

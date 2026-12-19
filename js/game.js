@@ -620,7 +620,7 @@ $('offers').addEventListener('click', async e => {
   const o = OFFERS.find(x => x.id === b.dataset.offer);
   $('bonus').classList.remove('show');
   const ok = await CTHAds.showRewarded();
-  if (ok) { o.give(); sfx.bonus(); ui.dirty = true; save(); }
+  if (ok) { o.give(); sfx.bonus(); ui.dirty = true; save(); window.CTHStats && CTHStats.count('ad_done'); }
   else log('No bonus this time: the ad was not finished.');
   last = performance.now();
 });
@@ -883,10 +883,11 @@ canvas.addEventListener('pointerup', dragEnd); canvas.addEventListener('pointerc
 let started = false;
 $('play').addEventListener('click', () => {
   started = true; $('play').textContent = 'Continue'; closeOverlay('menu');
+  window.CTHStats && CTHStats.count('play', true);
   A.unlock(); A.setSound(s.sound); A.setMusic(s.music);
 });
 $('menuBtn').addEventListener('click', () => openOverlay('menu'));
-$('bonusBtn').addEventListener('click', () => openOverlay('bonus'));
+$('bonusBtn').addEventListener('click', () => { openOverlay('bonus'); window.CTHStats && CTHStats.count('bonus_open', true); });
 $('closeShop').addEventListener('click', () => closeOverlay('panel'));
 $('closeBonus').addEventListener('click', () => closeOverlay('bonus'));
 $('sound').addEventListener('click', e => { s.sound = !s.sound; A.setSound(s.sound); ui.dirty = true; save(); e.currentTarget.blur(); });
