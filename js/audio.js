@@ -30,8 +30,11 @@
     sfxBus.gain.value = soundOn ? 1 : 0;
     musicBus.gain.value = soundOn && musicOn ? .045 : 0;
   }
-  function osc(f, d, type, v, when, bus, slide) {
+  // music: true for the music bus. The bus is picked here, after ctx() has made it:
+  // the first sound of a visit can come before anything else has started the audio.
+  function osc(f, d, type, v, when, music, slide) {
     const a = ctx(); if (!a) return;
+    const bus = music ? musicBus : sfxBus;
     const t = a.currentTime + (when || 0);
     const o = a.createOscillator(), g = a.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t);
@@ -40,7 +43,7 @@
     g.gain.exponentialRampToValueAtTime(.0001, t + d);
     o.connect(g).connect(bus); o.start(t); o.stop(t + d + .02);
   }
-  const tone = (f, d = .08, type = 'triangle', v = .08, when = 0, slide = 0) => { if (soundOn) osc(f, d, type, v, when, sfxBus, slide); };
+  const tone = (f, d = .08, type = 'triangle', v = .08, when = 0, slide = 0) => { if (soundOn) osc(f, d, type, v, when, false, slide); };
   let noiseBuf;
   function noise(d = .15, v = .08, freq = 1200, q = 1, type = 'bandpass', when = 0) {
     const a = ctx(); if (!a || !soundOn) return;
@@ -86,9 +89,9 @@
     if (nextT < a.currentTime) nextT = a.currentTime + .05;
     while (nextT < a.currentTime + .35) {
       const when = nextT - a.currentTime, i = step % MEL.length;
-      if (MEL[i]) osc(N[MEL[i]], STEP * 1.6, 'triangle', .5, when, musicBus);
-      if (i % 4 === 0) osc(N[BASS[(i / 8 | 0) % 4]], STEP * 3.5, 'sine', .9, when, musicBus);
-      if (i % 2 === 1) osc(2400, .03, 'square', .06, when, musicBus);
+      if (MEL[i]) osc(N[MEL[i]], STEP * 1.6, 'triangle', .5, when, true);
+      if (i % 4 === 0) osc(N[BASS[(i / 8 | 0) % 4]], STEP * 3.5, 'sine', .9, when, true);
+      if (i % 2 === 1) osc(2400, .03, 'square', .06, when, true);
       nextT += STEP; step++;
     }
   }
