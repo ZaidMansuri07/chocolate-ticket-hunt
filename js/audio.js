@@ -19,6 +19,11 @@
     if (ac.state === 'suspended') ac.resume();
     return ac;
   }
+  // Phones (iPhones especially) suspend or interrupt audio when the player switches
+  // apps, and only let it resume from a tap, click or key press.
+  ['touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, () => {
+    if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume();
+  }, { passive: true }));
   function apply() {
     if (!ac) return;
     master.gain.value = ducked ? 0 : 1;

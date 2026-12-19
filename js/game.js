@@ -106,7 +106,9 @@ try {
   $('nogl').style.display = 'block'; $('play').disabled = true;
   return;
 }
-const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+// Phones and tablets get touch controls. A touchscreen laptop keeps the keyboard layout
+// until the player actually touches the screen (listener further down).
+const isTouch = matchMedia('(pointer:coarse)').matches;
 if (isTouch) document.body.classList.add('touch');
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
@@ -744,7 +746,7 @@ function renderEffects() {
 }
 function setHint(h) { if (h !== ui.hint) { ui.hint = h; $('hint').innerHTML = h; } }
 function playerHint(near) {
-  const key = isTouch ? 'tap <b>Action</b>' : 'press <b>E</b>';
+  const key = document.body.classList.contains('touch') ? 'tap <b>Action</b>' : 'press <b>E</b>';
   const nx = STATIONS[nextStation(player)], c = player.carry;
   if (player.busy) return player.busy.act.label + '…';
   if (near && near.id === 'board') return `Upgrade board: ${key} to shop.`;
@@ -871,7 +873,8 @@ const actBtn = $('actBtn');
 actBtn.addEventListener('pointerdown', e => { e.preventDefault(); actBtn.setPointerCapture(e.pointerId); actHeld = true; actPressed = true; actBtn.classList.add('on'); });
 const actEnd = () => { actHeld = false; actBtn.classList.remove('on'); };
 actBtn.addEventListener('pointerup', actEnd); actBtn.addEventListener('pointercancel', actEnd);
-addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
+let touched = false; // a real touch always switches on the touch controls
+addEventListener('touchstart', () => { touched = true; document.body.classList.add('touch'); }, { once: true, passive: true });
 // drag the floor to turn the camera
 let dragId = null, dragX = 0;
 canvas.addEventListener('pointerdown', e => { dragId = e.pointerId; dragX = e.clientX; canvas.setPointerCapture(e.pointerId); });
@@ -881,6 +884,18 @@ canvas.addEventListener('pointerup', dragEnd); canvas.addEventListener('pointerc
 
 /* buttons */
 let started = false;
+
+/* platform: tells the CrazyGames SDK (only in that build) when play starts and
+   stops, and which device the player is on. Does nothing on the website. */
+let gpOn = false;
+function syncGameplay(on) { if (on !== gpOn) { gpOn = on; window.CTHPlatform && CTHPlatform.gameplay(on); } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') syncGameplay(false); });
+if (window.CTHPlatform) CTHPlatform.ready.then(() => {
+  // the SDK's device type picks the starting layout, unless the player has already touched the screen
+  const type = CTHPlatform.deviceType();
+  if (type && !touched) document.body.classList.toggle('touch', type !== 'desktop');
+});
+
 $('play').addEventListener('click', () => {
   started = true; $('play').textContent = 'Continue'; closeOverlay('menu');
   window.CTHStats && CTHStats.count('play', true);
@@ -1032,6 +1047,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   const paused = overlayOpen();
+  syncGameplay(!paused && started);
   let nx = null;
   for (let step = 0; step < simSteps && !overlayOpen(); step++) {
     s.played += dt * 1000;

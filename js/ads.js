@@ -1,19 +1,28 @@
-/* Chocolate ticket hunt 3D: rewarded ads.
+/* Chocolate ticket hunt 3D: platform and rewarded ads.
    The player chooses to watch an ad and gets a bonus in return.
 
    Providers:
    - "test" (default): a pretend 5-second ad break. No real ads, no money.
-   - "crazygames": used automatically when the game runs on CrazyGames
-     with their SDK loaded (window.CrazyGames.SDK). Real ads, real revenue.
+   - "crazygames": used when the game runs on CrazyGames with their SDK
+     loaded (the CrazyGames build adds the SDK script). Real ads, real revenue.
+   CTHPlatform also reports gameplay start/stop and the device type through
+   the SDK when it is there; without the SDK every call does nothing.
    To use another network later, add an adapter below that returns
    a Promise<boolean> (true = the player watched to the end). */
 (function () {
   const COOLDOWN = 150000; // 2.5 minutes between rewarded ads
-  let last = -Infinity, busy = false;
+  let last = -Infinity, busy = false, sdk = null;
+
+  // The CrazyGames SDK (v3) must be initialised before any other call.
+  const ready = (async () => {
+    const C = window.CrazyGames;
+    if (!C || !C.SDK || !C.SDK.init) return null;
+    try { await C.SDK.init(); sdk = C.SDK; } catch (e) { sdk = null; }
+    return sdk;
+  })();
 
   function crazySDK() {
-    const C = window.CrazyGames;
-    return C && C.SDK && C.SDK.ad ? C.SDK : null;
+    return sdk && sdk.ad ? sdk : null;
   }
 
   function crazyAd() {
@@ -45,6 +54,16 @@
       box.querySelector('#adCancel').focus();
     });
   }
+
+  window.CTHPlatform = {
+    ready,
+    gameplay(on) {
+      try { if (sdk && sdk.game) { if (on) sdk.game.gameplayStart(); else sdk.game.gameplayStop(); } } catch (e) { }
+    },
+    deviceType() { // 'desktop' | 'tablet' | 'mobile', or null without the SDK
+      try { return sdk && sdk.user && sdk.user.systemInfo ? sdk.user.systemInfo.device.type : null; } catch (e) { return null; }
+    }
+  };
 
   window.CTHAds = {
     get provider() { return crazySDK() ? 'crazygames' : 'test'; },
