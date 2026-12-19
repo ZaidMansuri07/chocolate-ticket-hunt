@@ -831,8 +831,13 @@ let simSteps = 1; // tests can run the simulation faster
 let actHeld = false, actPressed = false, stickX = 0, stickY = 0, camYaw = 0, last = performance.now();
 function releaseInput() { keys.clear(); actHeld = false; stickX = stickY = 0; $('knob').style.transform = ''; $('actBtn').classList.remove('on'); }
 const MOVE = { w: [0, 1], arrowup: [0, 1], s: [0, -1], arrowdown: [0, -1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
+// W A S D and E go by key position, so French (AZERTY) players can walk with Z Q S D
+const CODE = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e' };
+const keyOf = e => CODE[e.code] || (e.key || '').toLowerCase();
+// P opens the menu as well as Esc, because Esc also leaves fullscreen
+const isMenuKey = k => k === 'escape' || k === 'p';
 document.addEventListener('keydown', e => {
-  const k = e.key.toLowerCase();
+  const k = keyOf(e);
   if (CTHAds.busy) return;
   if ($('modal').classList.contains('show')) {
     if (k === 'escape') { e.preventDefault(); $('mBtns').firstChild.click(); }
@@ -840,14 +845,14 @@ document.addEventListener('keydown', e => {
     return;
   }
   for (const id of ['panel', 'bonus']) if ($(id).classList.contains('show')) { if (k === 'escape' || (k === 'e' && id === 'panel')) { e.preventDefault(); closeOverlay(id); } return; }
-  if ($('menu').classList.contains('show')) { if (k === 'escape' && started) { e.preventDefault(); closeOverlay('menu'); } return; }
-  if (k === 'escape') { openOverlay('menu'); return; }
+  if ($('menu').classList.contains('show')) { if (isMenuKey(k) && started) { e.preventDefault(); closeOverlay('menu'); } return; }
+  if (isMenuKey(k)) { openOverlay('menu'); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (MOVE[k]) { keys.add(k); e.preventDefault(); }
   if (k === 'e' || k === ' ') { e.preventDefault(); if (!e.repeat) actPressed = true; actHeld = true; }
 });
 document.addEventListener('keyup', e => {
-  const k = e.key.toLowerCase();
+  const k = keyOf(e);
   keys.delete(k);
   if (k === 'e' || k === ' ') actHeld = false;
 });

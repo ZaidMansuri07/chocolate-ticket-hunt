@@ -16,7 +16,7 @@ A browser game about a chocolate factory. Lot M holds 1,000,000 chocolate bars a
 | Walk | W A S D or arrow keys | Joystick |
 | Work at a station | E or Space (hold to keep going) | Pink Action button |
 | Turn the camera | Drag the floor | Drag the floor |
-| Menu | Esc | Menu button |
+| Menu | P or Esc | Menu button |
 
 Progress saves automatically in the browser.
 

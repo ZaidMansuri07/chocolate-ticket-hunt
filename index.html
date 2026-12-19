@@ -24,7 +24,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 .ghost{min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(59,33,22,.92);padding:8px 14px;font-weight:700}
 
 /* HUD */
-#hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:max(10px,env(safe-area-inset-top)) 12px 0;pointer-events:none}
+#hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none}
 #hud>*{pointer-events:auto}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{background:rgba(59,33,22,.92);border:1px solid var(--line);border-radius:14px;padding:6px 12px;line-height:1.15}
@@ -87,7 +87,7 @@ body.touch .keys .tp{display:block}
 .legal{margin:12px 0 0;font-size:13px;color:var(--mute)}
 .legal a{color:var(--mute);display:inline-block;padding:6px 2px;text-underline-offset:2px}
 .legal a:hover{color:var(--ink)}
-#effects{position:fixed;left:12px;top:128px;display:grid;gap:6px;justify-items:start;pointer-events:none}
+#effects{position:fixed;left:max(12px,env(safe-area-inset-left));top:128px;display:grid;gap:6px;justify-items:start;pointer-events:none}
 .fx{background:rgba(59,33,22,.92);border:1px solid var(--line);border-radius:12px;padding:4px 10px;font-weight:800;font-size:14px}
 .fx.rush{border-color:#ffb3c9;color:#fff;background:rgba(194,58,102,.92);animation:pulse 1s infinite}
 .fx.gold{border-color:var(--gold);color:var(--gold)}
@@ -108,7 +108,7 @@ body.touch .keys .tp{display:block}
 .wardrobe .sw{width:22px;height:22px;border-radius:6px;flex:none;border:2px solid rgba(255,255,255,.4)}
 .wardrobe small{display:block;color:var(--mute);font-weight:700}
 @media(max-width:560px){
-  #hud{padding-left:8px;padding-right:8px}
+  #hud{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
   .chips{gap:5px}
   .chip{padding:4px 8px}.chip b{font-size:17px}.chip small{font-size:11px}
   .tix i{width:16px;height:12px}
@@ -117,7 +117,7 @@ body.touch .keys .tp{display:block}
   #hint{top:auto;bottom:24px;font-size:14px;border-radius:14px}
   body.touch #hint{bottom:160px}
   body.touch #prog{bottom:215px}
-  #effects{top:118px;left:8px}
+  #effects{top:118px;left:max(8px,env(safe-area-inset-left))}
   .fx{font-size:12px;padding:3px 8px}
 }
 body.touch #hands{bottom:max(42px,env(safe-area-inset-bottom));padding:4px 6px;gap:3px;left:calc(50% + 17px)} /* centre of the gap between joystick and Action button */
@@ -170,7 +170,7 @@ body.touch #hands svg.wide{width:38px}
     </div>
     <div class="keys">
       <div class="kb"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys to walk. <kbd>E</kbd> or <kbd>Space</kbd> to work; hold it to keep going.</div>
-      <div class="kb">Drag the floor to turn the camera. <kbd>Esc</kbd> opens this menu.</div>
+      <div class="kb">Drag the floor to turn the camera. <kbd>P</kbd> or <kbd>Esc</kbd> opens this menu.</div>
       <div class="tp">The joystick walks. Hold the pink Action button to work. Drag the floor to turn the camera.</div>
     </div>
     <p id="nogl" style="margin:14px 0 0;color:var(--pink)">Your browser can't show 3D graphics. <a href="classic.html" style="color:var(--gold)">Play the classic 2D game</a> instead.</p>

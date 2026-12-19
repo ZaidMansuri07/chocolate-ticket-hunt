@@ -8,7 +8,7 @@
 // - no links out of the game (CrazyGames rule): no Classic 2D button and no privacy/terms links
 // - no play counts (js/stats.js is left out; CrazyGames has its own statistics)
 // - no Bonus button while ads are switched off during Basic Launch
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,10 +18,19 @@ const out = join(root, 'build', 'crazygames');
 const zip = join(root, 'build', 'chocolate-ticket-hunt-crazygames.zip');
 const keepBonus = process.env.BONUS === '1';
 
+// All files sit next to index.html: the CrazyGames upload takes loose files, not a zip,
+// and files picked one by one lose their folders.
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-for (const dir of ['js', 'lib', 'fonts']) cpSync(join(root, dir), join(out, dir), { recursive: true });
-rmSync(join(out, 'js', 'stats.js'));
+const files = [];
+for (const dir of ['js', 'lib', 'fonts']) {
+  for (const f of readdirSync(join(root, dir))) {
+    if (f === 'stats.js') continue;
+    if (files.includes(f)) throw new Error('build-crazygames: two files named ' + f);
+    cpSync(join(root, dir, f), join(out, f));
+    files.push(f);
+  }
+}
 
 let html = readFileSync(join(root, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
 const swap = (from, to) => {
@@ -37,10 +46,12 @@ swap('<p class="legal"><a href="privacy.html">Privacy</a> · <a href="terms.html
 swap('<a href="classic.html" style="color:var(--gold)">Play the classic 2D game</a> instead.', 'Try another browser, or turn on hardware acceleration in your browser settings.');
 if (!keepBonus) swap('</style>', '#bonusBtn{display:none!important}\n</style>');
 if (/classic\.html|privacy\.html|terms\.html|stats\.js/.test(html)) throw new Error('build-crazygames: a website-only link is left in index.html');
+html = html.replace(/(["'])(?:js|lib|fonts)\//g, '$1'); // flat layout
+if (/["'](?:js|lib|fonts)\//.test(html)) throw new Error('build-crazygames: a folder path is left in index.html');
 writeFileSync(join(out, 'index.html'), html);
 
 // Windows' own tar (bsdtar) writes .zip files; index.html sits at the root of the zip.
 const tar = process.platform === 'win32' ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'bsdtar';
 rmSync(zip, { force: true });
-execFileSync(tar, ['-a', '-c', '-f', zip, '-C', out, 'index.html', 'js', 'lib', 'fonts'], { stdio: 'inherit' });
+execFileSync(tar, ['-a', '-c', '-f', zip, '-C', out, 'index.html', ...files], { stdio: 'inherit' });
 console.log('Built ' + out + '\nZip   ' + zip + (keepBonus ? '\n(Bonus button kept)' : ''));
