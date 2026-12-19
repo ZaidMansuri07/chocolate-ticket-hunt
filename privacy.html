@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy policy | Chocolate ticket hunt</title>
-<meta name="description" content="How Chocolate ticket hunt handles your data: no accounts, no cookies and no tracking. Your progress stays in your own browser.">
+<meta name="description" content="How Chocolate ticket hunt handles your data: no accounts, no cookies and no tracking. Your progress is saved in your own browser, with a backup copy on our server.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect x=%274%27 y=%2714%27 width=%2756%27 height=%2736%27 rx=%276%27 fill=%27%23f5c542%27 stroke=%27%23b8860b%27 stroke-width=%274%27/%3E%3Crect x=%2713%27 y=%2722%27 width=%2738%27 height=%2720%27 rx=%273%27 fill=%27none%27 stroke=%27%23b8860b%27 stroke-width=%272%27 stroke-dasharray=%274 3%27/%3E%3Ccircle cx=%274%27 cy=%2732%27 r=%277%27 fill=%27%232a160e%27/%3E%3Ccircle cx=%2760%27 cy=%2732%27 r=%277%27 fill=%27%232a160e%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="legal.css">
@@ -18,8 +18,10 @@
 
   <section class="short" aria-labelledby="short">
     <h2 id="short">The short version</h2>
-    <p>Chocolate ticket hunt has no accounts and never asks for your name, email or age. It uses no cookies and no tracking, and it shows no real ads. Your progress is saved only in your own browser, so nobody else can see it, including other players and us.</p>
-    <p>The only thing the game sends anywhere is anonymous daily totals, such as how many times the game was opened. They can't be linked to you.</p>
+    <p>Chocolate ticket hunt has no accounts and never asks for your name, email or age. It uses no cookies and no tracking, and it shows no real ads. Your progress is saved in your own browser, and other players can't see it.</p>
+    <p>The game sends anonymous daily totals, such as how many times the game was opened. They can't be linked to you.</p>
+    <p>The 3D game backs up your progress to our server automatically, so you don't lose it. The backup has no name or email. It's deleted if you don't play for 180 days, and you can delete it yourself at any time.</p>
+    <p>If you choose Move save to carry your progress to another device, a copy of your save waits on our server until you use the code, for 24 hours at most. Then it's deleted.</p>
     <p>If you choose to send us an idea through our ideas form, Google Forms receives what you write. The form doesn't ask who you are.</p>
   </section>
 
@@ -28,7 +30,19 @@
 
   <h2>What the game saves on your device</h2>
   <p>The game saves your progress in your browser's local storage, so you can carry on where you left off. The save holds your game progress, such as cash, golden tickets found, upgrades and time played, and your settings, such as sound and graphics quality.</p>
-  <p>The save stays on your device. The game never sends it to us or to anyone else, and other players can't see it. To delete it, choose New game in the game's menu, or clear this site's data in your browser settings.</p>
+  <p>In the 3D game, a backup copy of the save is also kept on our server (see <a href="#backup">Automatic cloud backup</a>), and you can send a copy to another device with Move save. Other players can't see your save. To delete it from your device, choose New game in the game's menu, or clear this site's data in your browser settings. The cloud backup is deleted separately, as explained below.</p>
+
+  <h2 id="backup">Automatic cloud backup</h2>
+  <p>So you don't lose your progress if your browser's data is cleared or you change device, the 3D game backs up your save to our own server on Cloudflare. It does this about every 30 seconds while your progress changes, and when you leave the game. When you open the game and the backup has more progress than your device, the game loads it, or asks you first if your device has some progress of its own.</p>
+  <p>To know which backup is yours without an account, your browser makes a secret recovery code at random and keeps it in its local storage. The server keeps only these things: a scrambled fingerprint of that code (not the code itself), your newest save, your best save (the one with the most progress, kept so that starting a New game by accident can't wipe it), and the times they were backed up. The save holds only game progress and settings, never a name, email or other personal details. As with Move save, the server keeps your IP address in its working memory for a minute at most to stop misuse, and never stores it.</p>
+  <p>A backup that hasn't been updated for 180 days is deleted.</p>
+  <p>You can see your recovery code in the game's menu under Move save, then My recovery code. Typing it on another device loads your backup there, and both devices then share it. <strong>Anyone with this code can load your progress. Keep it secret.</strong></p>
+  <p>To delete your backup, choose Move save, then My recovery code, then Delete my cloud backup. It's deleted from our server straight away and the old code stops working. If you keep playing on that device, the game starts a new backup with a new code.</p>
+
+  <h2 id="move">Moving your save to another device</h2>
+  <p>Move save in the 3D game's menu lets you carry on with your progress on another phone, tablet or computer, without an account. When you choose Get a code, the game sends a copy of your save to our own server on Cloudflare and shows you a short code. Typing that code in the game on the other device loads the save there.</p>
+  <p>The server keeps only three things: the copy of your save, the time it was made, and a scrambled fingerprint of the code (not the code itself). The save holds only game progress and settings, never a name, email or other personal details. The copy is deleted as soon as the code is used, or after 24 hours if nobody uses it. A code works only once.</p>
+  <p>Anyone who has the code can load your save, so only type it on your own devices. To stop people misusing this, the server remembers your IP address and how many codes it asked for in its working memory for a minute at most. It never saves your IP address or keeps it with the save.</p>
 
   <h2>Anonymous play counts</h2>
   <p>To learn how many people play and how often the Bonus button is used, the game sends a few anonymous counts to our own server on Cloudflare. For example: "the 3D game was opened", "a bonus ad was watched to the end", "a gift code was used" or "a visit lasted 5 to 15 minutes".</p>
