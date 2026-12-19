@@ -63,7 +63,9 @@ body.touch #prog{bottom:170px}
 
 /* overlays */
 .overlay{position:fixed;inset:0;display:none;place-items:center;background:rgba(20,8,4,.78);z-index:10;padding:16px;overflow:auto;touch-action:auto}
-.overlay.show{display:grid}
+/* flex + margin:auto centres a popup, but lets a tall one (the Upgrade board) scroll from its top instead of being cut off */
+.overlay.show{display:flex;flex-direction:column}
+.overlay>*{margin:auto;flex:none}
 .card{background:var(--panel);border:2px solid var(--gold);border-radius:24px;padding:24px;max-width:460px;width:100%;text-align:center;overflow:hidden}
 .card h2{font-size:clamp(28px,6vw,42px);margin:0 0 8px;color:var(--gold);line-height:1.05}
 .card p{margin:0 0 14px;color:var(--mute)}
@@ -73,7 +75,14 @@ body.touch #prog{bottom:170px}
 .awning{height:22px;margin:-24px -24px 18px;background:repeating-linear-gradient(90deg,var(--pink) 0 36px,#fff3e6 36px 72px)}
 .keys{font-size:14px;color:var(--mute);margin-top:14px;text-align:left;display:grid;gap:4px}
 .keys kbd{background:#2a160e;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--ink);font:inherit;font-weight:800}
-#shop{display:grid;gap:10px;margin:12px 0}
+#shop,#gstore,#fac{display:grid;gap:10px;margin:12px 0}
+/* New game's hold-to-confirm button fills up while it is held */
+button.hold{border-color:#ff6b6b;color:#ffb3b3;background:linear-gradient(90deg,rgba(255,80,80,.45) var(--p,0%),transparent var(--p,0%));touch-action:none;-webkit-user-select:none;user-select:none}
+#undo{border-color:var(--gold);color:var(--gold)}
+#undo[hidden]{display:none}
+#office .up{border-color:var(--gold)}
+#gstore .up h3 em{color:var(--gold)}
+.locked{margin:6px 0 0;font-size:14px;color:var(--mute);background:#2f1a11;border:1px dashed var(--line);border-radius:14px;padding:10px 12px}
 .up{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;background:#2f1a11;border:1px solid var(--line);border-radius:16px;padding:10px 12px}
 .up h3{margin:0;font-size:16px}
 .up h3 em{font-style:normal;color:var(--mute);font-size:13px;font-weight:700;margin-left:6px}
@@ -139,6 +148,7 @@ body.touch .keys .tp{display:block}
 body.touch #hands{bottom:max(42px,env(safe-area-inset-bottom));padding:4px 6px;gap:3px;left:calc(50% + 17px)} /* centre of the gap between joystick and Action button */
 body.touch #hands svg{width:17px;height:30px}
 body.touch #hands svg.wide{width:38px}
+body.touch #hands.many{display:grid;grid-template-columns:repeat(5,17px)} /* bigger crates: two rows of bars */
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -149,12 +159,15 @@ body.touch #hands svg.wide{width:38px}
   <div class="chips">
     <div class="chip"><small>Cash</small><b id="money">$0</b></div>
     <div class="chip"><small>Lot M · bars left</small><b id="lot">1,000,000</b></div>
-    <div class="chip"><small>Golden tickets</small><div class="tix" id="tix"></div></div>
+    <div class="chip"><small id="tixLbl">Golden tickets</small><div class="tix" id="tix"></div></div>
   </div>
   <div class="tools">
     <button class="ghost" id="bonusBtn">Bonus</button>
     <button class="ghost" id="sound" aria-pressed="true">Sound on</button>
     <button class="ghost" id="menuBtn">Menu</button>
+    <!-- website only: switch to the 2D game -->
+    <a class="ghost" id="to2d" href="classic.html" title="Switch to the classic 2D game">2D</a>
+    <!-- /website only -->
   </div>
 </div>
 <p id="hint" aria-live="polite"></p>
@@ -184,6 +197,7 @@ body.touch #hands svg.wide{width:38px}
       <button class="ghost" id="quality">Graphics: high</button>
       <button class="ghost" id="music">Music: on</button>
       <button class="ghost" id="reset">New game</button>
+      <button class="ghost" id="undo" hidden>Undo new game</button>
     </div>
     <div class="keys">
       <div class="kb"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys to walk. <kbd>E</kbd> or <kbd>Space</kbd> to work; hold it to keep going.</div>
@@ -202,7 +216,14 @@ body.touch #hands svg.wide{width:38px}
   <div class="card wide">
     <h2 id="shopTitle">Upgrade board</h2>
     <div class="shopstats" id="shopStats"></div>
+    <h3 class="sec">Ticket office</h3>
+    <div id="office"></div>
+    <h3 class="sec">Upgrades</h3>
     <div id="shop"></div>
+    <h3 class="sec">Factory setup</h3>
+    <div id="fac"></div>
+    <h3 class="sec">Golden store</h3>
+    <div id="gstore"></div>
     <h3 class="sec">Wardrobe</h3>
     <div class="wardrobe" id="wardrobe"></div>
     <div style="height:14px"></div>

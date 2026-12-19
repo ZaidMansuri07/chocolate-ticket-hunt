@@ -11,18 +11,38 @@ const sfx = A.sfx;
 
 /* ================= config ================= */
 const KEY = 'choc-ticket-hunt-3d-v1';
-const LOT_SIZE = 1000000, TICKETS = 5, TRAY = 5, BASE_CHANCE = 1 / 150;
+const LOT_SIZE = 1000000, TICKETS = 5, TRAY = 5, MAX_TRAY = 10, BASE_CHANCE = 1 / 150;
 const COLORS = ['#d62839', '#1b998b', '#ff7f11', '#3a86ff', '#e83f6f', '#8c5a2b', '#2a9d8f', '#f4a261'];
-const WALK = 6, WORKER_WALK = 4.3, WORKER_SLOW = 1.35, MAX_WORKERS = 3;
+const WALK = 6, WORKER_WALK = 4.3, WORKER_SLOW = 1.35, MAX_WORKERS = 8;
+// where each worker stands beside a station, so they don't all queue on one spot (last one: Robo)
+const SLOT_OFF = [-.7, 0, .7, -1.4, 1.4, -2.1, 2.1, -2.8, 2.8, 3.5], ROBO_SLOT = 9;
+const CREW_COLORS = ['#3a86ff', '#1b998b', '#ff7f11', '#e83f6f', '#9b5de5', '#8ac926', '#f4a261', '#2a9d8f', '#f5c542'];
 const UP = [
-  { id: 'fingers', name: 'Quick fingers', max: 2, cost: l => 30 * 3 ** l,
-    desc: l => l < 2 ? `Wrap, seal and pack ${l + 2}× as fast` : 'Wrapping, sealing and packing at 3× speed' },
+  { id: 'fingers', name: 'Quick fingers', max: 4, cost: l => 30 * 3 ** l,
+    desc: l => l < 4 ? `Open, unwrap, wrap, seal and pack ${l + 2}× as fast` : 'Every table job at 5× speed' },
+  { id: 'crate', name: 'Bigger crates', max: MAX_TRAY - TRAY, cost: l => Math.round(150 * 2.2 ** l),
+    desc: l => l < MAX_TRAY - TRAY ? `Carry ${TRAY + l + 1} bars per crate instead of ${TRAY + l}` : `Crates hold ${MAX_TRAY} bars` },
   { id: 'sealer', name: 'Heat sealer', max: 10, cost: l => Math.round(40 * 1.8 ** l), desc: () => 'Resealed bars sell for $1 more' },
   { id: 'box', name: 'Fancy gift box', max: 10, cost: l => Math.round(60 * 1.9 ** l), desc: () => 'Boxes sell for 20% more' },
   { id: 'sniff', name: 'Ticket sniffer', max: 10, cost: l => Math.round(80 * 2 ** l), desc: () => 'Ticket chance ×1.4 per level' },
   { id: 'helper', name: 'Hired worker', max: MAX_WORKERS, cost: l => Math.round(120 * 1.9 ** l),
     desc: () => 'A worker walks the whole route and sells boxes for you' },
-  { id: 'shoes', name: 'Running shoes', max: 1, cost: () => 250, desc: () => 'Walk 15% faster' }
+  { id: 'crewFast', name: 'Worker training', max: 5, cost: l => Math.round(200 * 2 ** l),
+    desc: l => l < 5 ? `Workers do every job ${25 * (l + 1)}% faster (now +${25 * l}%)` : 'Workers work 125% faster' },
+  { id: 'crewShoes', name: 'Worker sneakers', max: 5, cost: l => Math.round(180 * 1.9 ** l),
+    desc: l => l < 5 ? `Workers walk ${15 * (l + 1)}% faster (now +${15 * l}%)` : 'Workers walk 75% faster' },
+  { id: 'shoes', name: 'Running shoes', max: 3, cost: l => Math.round(250 * 2.5 ** l), desc: l => `Walk 15% faster per level (now +${15 * l}%)` }
+];
+// after all 5 tickets: sell them at the Ticket office, earn golden stars, start a harder hunt
+const RANKS = [[0, 'Factory chef'], [1, 'Ticket hunter'], [2, 'Golden hunter'], [3, 'Ticket master'], [5, 'Chocolate legend'], [10, 'Legend of Lot M']];
+const rankOf = h => RANKS.filter(r => h >= r[0]).pop()[1];
+const GOLD = [
+  { id: 'goldchef', kind: 'hat', name: 'Golden chef hat', stars: 5, desc: 'A shiny chef hat for ticket hunters' },
+  { id: 'star', kind: 'apron', name: 'Star apron', stars: 5, desc: 'A golden apron covered in stars' },
+  { id: 'magnet', name: 'Ticket magnet', stars: 10, desc: 'Ticket chance ×1.5, forever' },
+  { id: 'goldbox', name: 'Golden boxes', stars: 10, desc: 'Every box sells for 50% more' },
+  { id: 'crew', name: 'Super crew', stars: 15, desc: 'One extra worker on top of your hired ones' },
+  { id: 'diamond', kind: 'hat', name: 'Diamond crown', stars: 15, desc: 'Only for the best hunters in the factory' }
 ];
 const APRONS = [
   { id: 'pink', name: 'Pink apron', color: '#ff5d8f', cost: 0 },
@@ -30,7 +50,8 @@ const APRONS = [
   { id: 'sky', name: 'Sky apron', color: '#3a86ff', cost: 120 },
   { id: 'grape', name: 'Grape apron', color: '#9b5de5', cost: 200 },
   { id: 'gold', name: 'Gold apron', color: '#f5c542', cost: 750 },
-  { id: 'inventor', name: 'Inventor apron', color: '#8ac926', cost: 0, gift: true }
+  { id: 'inventor', name: 'Inventor apron', color: '#8ac926', cost: 0, gift: true },
+  { id: 'star', name: 'Star apron', color: '#ffd166', cost: 0, golden: true }
 ];
 const HATS = [
   { id: 'chef', name: 'Chef hat', color: '#ffffff', cost: 0 },
@@ -38,7 +59,9 @@ const HATS = [
   { id: 'party', name: 'Party hat', color: '#9b5de5', cost: 150 },
   { id: 'top', name: 'Top hat', color: '#1d1311', cost: 300 },
   { id: 'crown', name: 'Crown', color: '#f5c542', cost: 1000 },
-  { id: 'goggles', name: 'Inventor goggles', color: '#c8733b', cost: 0, gift: true }
+  { id: 'goggles', name: 'Inventor goggles', color: '#c8733b', cost: 0, gift: true },
+  { id: 'goldchef', name: 'Golden chef hat', color: '#f5c542', cost: 0, golden: true },
+  { id: 'diamond', name: 'Diamond crown', color: '#bfefff', cost: 0, golden: true }
 ];
 // Gift for players who send an idea through the ideas form (website only). The code is not in
 // the source, only its SHA-256, taken over the code in capitals without dashes or spaces.
@@ -59,7 +82,23 @@ const STATIONS = {
 };
 const BOUNDS = { x: 22.4, z: 16.4 };
 // customers queue on the far side of the counter and face the player
-const SLOTS = [[13, 7.35], [14.7, 6.8], [16.3, 6.3]], ENTRY = [21.4, 4.2], EXIT = [21.4, 2.6];
+// (the last 3 spots open with the Factory setup's "More customers" upgrade)
+const SLOTS = [[13, 7.35], [14.7, 6.8], [16.3, 6.3], [11.3, 6.8], [18, 5.8], [9.6, 6.3]], ENTRY = [21.4, 4.2], EXIT = [21.4, 2.6];
+// Factory setup: a machine line that unlocks after selling all 5 tickets twice
+const FAC_UNLOCK = 2, FAC_COST = 5000, BELT = { x0: -16, x1: 6, z: 15, y: .9 }, ARCHES = [[-11, '#3a86ff'], [-4, '#1b998b'], [2, '#ff7f11']];
+const shelfMax = l => 4 + 4 * l;
+const FAC_UP = [
+  { id: 'speed', name: 'Belt speed', max: 5, cost: l => Math.round(800 * 2 ** l),
+    desc: l => l < 5 ? `The belt runs ${40 * (l + 1)}% faster (now +${40 * l}%)` : 'The belt runs 200% faster' },
+  { id: 'wide', name: 'Wider belt', max: 2, cost: l => Math.round(3000 * 3 ** l),
+    desc: l => l < 2 ? `${l + 2} lanes of bars side by side (now ${l + 1})` : '3 lanes of bars side by side' },
+  { id: 'stack', name: 'Box shelf', max: 5, cost: l => Math.round(500 * 2 ** l),
+    desc: l => l < 5 ? `The shelf at the end holds ${shelfMax(l + 1)} boxes (now ${shelfMax(l)})` : `The shelf holds ${shelfMax(5)} boxes` },
+  { id: 'sell', name: 'Counter sellers', max: 4, cost: l => Math.round(1000 * 2 ** l),
+    desc: l => l < 4 ? `${l + 2} sellers carry machine boxes to the counter (now ${l + 1})` : '5 sellers at the counter' },
+  { id: 'crowd', name: 'More customers', max: 3, cost: l => Math.round(1200 * 2.2 ** l),
+    desc: l => l < 3 ? `Customers come ${60 * (l + 1)}% more often and ${l + 4} can queue (now ${l + 3})` : 'Customers come 180% more often, 6 can queue' }
+];
 const LOOKS = [
   { coat: '#3a86ff', hair: '#4a2a18', skin: '#c68b5e' }, { coat: '#2ec4b6', hair: '#1d1311', skin: '#f1c7a0' },
   { coat: '#ff7f11', hair: '#8c5a2b', skin: '#e0a77a' }, { coat: '#9b5de5', hair: '#2a160e', skin: '#8d5a3b' },
@@ -77,7 +116,9 @@ function fresh() {
     up: upLevels(), carry: { kind: 'none' }, pos: [0, 2],
     wardrobe: { own: ['pink', 'chef'], apron: 'pink', hat: 'chef' },
     boost: { cashUntil: 0, luck: 0 }, rushes: 0,
-    gift: false, giftSeen: false, robo: { t: 0 } };
+    gift: false, giftSeen: false, robo: { t: 0 },
+    hunts: 0, stars: 0, gold: [],
+    fac: { built: false, speed: 0, wide: 0, stack: 0, sell: 0, crowd: 0, stock: 0, acc: 0, made: 0 } };
 }
 // gift items stay owned, even after New game
 function giftItems() { if (s.gift) for (const id of GIFT_ITEMS) if (!s.wardrobe.own.includes(id)) s.wardrobe.own.push(id); }
@@ -94,12 +135,15 @@ function load() {
   s.boost = Object.assign(fresh().boost, s.boost);
   s.robo = Object.assign(fresh().robo, s.robo);
   if (!s.carry || !s.carry.kind) s.carry = { kind: 'none' };
+  if (!Array.isArray(s.gold)) s.gold = [];
+  s.fac = Object.assign(fresh().fac, s.fac);
+  s.hunts = Math.max(0, s.hunts | 0); s.stars = Math.max(0, s.stars | 0);
   giftItems();
 }
-let saveT = 0;
+let saveT = 0, frozen = false;
 function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 300); }
 function saveNow() {
-  if (!s) return;
+  if (!s || frozen) return;
   if (player) {
     s.carry = player.carry;
     s.pos = [+player.g.position.x.toFixed(2), +player.g.position.z.toFixed(2)];
@@ -108,10 +152,18 @@ function saveNow() {
 }
 function log(t) { s.log.unshift(t); s.log.length = Math.min(s.log.length, 6); ui.dirty = true; }
 const doubleCash = () => s.played < s.boost.cashUntil;
-const baseChance = () => s.tickets >= TICKETS ? 0 : Math.min(.5, BASE_CHANCE * 1.4 ** s.up.sniff);
+const hasGold = id => s.gold.includes(id);
+// every new hunt hides its tickets a bit deeper (1.6× harder each time)
+const baseChance = () => s.tickets >= TICKETS ? 0 : Math.min(.5, BASE_CHANCE * 1.4 ** s.up.sniff / 1.6 ** s.hunts * (hasGold('magnet') ? 1.5 : 1));
 const chance = () => Math.min(.5, baseChance() * (s.boost.luck > 0 ? 2 : 1));
 const barPrice = () => 2 + s.up.sealer;
-const boxPrice = () => 5 * barPrice() * (1 + .2 * s.up.box);
+const tray = () => TRAY + s.up.crate;
+const boxPrice = (n = tray()) => n * barPrice() * (1 + .2 * s.up.box) * (hasGold('goldbox') ? 1.5 : 1);
+const ticketPrize = n => 250 * n * (s.hunts + 1);
+const officePays = () => 2500 * (s.hunts + 1);
+const crewCount = () => s.up.helper + (hasGold('crew') ? 1 : 0);
+const crewSlow = () => WORKER_SLOW / (1 + .25 * s.up.crewFast);
+const crewWalk = () => WORKER_WALK * (1 + .15 * s.up.crewShoes);
 
 /* ================= scene ================= */
 const canvas = $('c');
@@ -327,9 +379,10 @@ function spawnCustomer() {
   customers.push({ g, state: 'in', box, hop: 0, face: Math.PI });
 }
 function updateCustomers(dt) {
-  if (waiting().length < SLOTS.length) {
+  const crowd = mach ? s.fac.crowd : 0;
+  if (waiting().length < 3 + crowd) {
     custSpawnT -= dt;
-    if (custSpawnT <= 0) { spawnCustomer(); custSpawnT = 2.5 + Math.random() * 2; }
+    if (custSpawnT <= 0) { spawnCustomer(); custSpawnT = (2.5 + Math.random() * 2) / (1 + .6 * crowd); }
   }
   const q = waiting();
   for (let i = customers.length - 1; i >= 0; i--) {
@@ -368,7 +421,7 @@ function makeAgent(opts) {
   const hands = g.userData.hands;
   vis.crate.position.y = .1; hands.add(vis.crate);
   hands.add(vis.box);
-  for (let i = 0; i < TRAY; i++) { const b = M.bar(COLORS[0]); hands.add(b); vis.bars.push(b); }
+  for (let i = 0; i < MAX_TRAY; i++) { const b = M.bar(COLORS[0]); hands.add(b); vis.bars.push(b); }
   return { g, vis, carry: { kind: 'none' }, busy: null, vel: new T.Vector3(), speed: 0, worker: !!opts.worker, face: 0 };
 }
 function refreshCarry(a) {
@@ -392,25 +445,26 @@ function refreshCarry(a) {
 let player;
 const workers = [];
 function syncWorkers() {
-  while (workers.length < s.up.helper) {
-    const w = makeAgent({ worker: true, coat: '#f7f3ee', apron: ['#3a86ff', '#1b998b', '#ff7f11'][workers.length % 3], hat: 'cap', hatColor: ['#3a86ff', '#1b998b', '#ff7f11'][workers.length % 3] });
+  while (workers.length < crewCount()) {
+    const col = CREW_COLORS[workers.length % CREW_COLORS.length];
+    const w = makeAgent({ worker: true, coat: '#f7f3ee', apron: col, hat: 'cap', hatColor: col });
     w.g.position.set(STATIONS.lot.front[0] + 1, 0, STATIONS.lot.front[1] + 1 + workers.length);
     w.slot = workers.length;
     workers.push(w);
     refreshCarry(w);
   }
-  while (workers.length > s.up.helper) { const w = workers.pop(); scene.remove(w.g); }
+  while (workers.length > crewCount()) { const w = workers.pop(); scene.remove(w.g); }
 }
 // the gift's Robo helper (beta): a robot worker on shifts. It doesn't count as a hired worker.
 let robo = null, dock = null;
 const ROBO_CYCLE = ROBO_WORK + ROBO_CHARGE;
 const roboWorking = () => s.robo.t < ROBO_WORK;
 const roboLeft = () => (roboWorking() ? ROBO_WORK : ROBO_CYCLE) - s.robo.t;
-const agents = () => robo ? [player, ...workers, robo] : [player, ...workers];
+const agents = () => robo ? [player, ...workers, ...sellers, robo] : [player, ...workers, ...sellers];
 function syncRobo() {
   if (!s.gift || robo) return;
   robo = makeAgent({ worker: true, coat: '#aeb8c2', apron: '#3a86ff', skin: '#c9d1d8', pants: '#5b6670', hat: 'robo' });
-  robo.robo = true; robo.slot = 3; robo.on = roboWorking();
+  robo.robo = true; robo.slot = ROBO_SLOT; robo.on = roboWorking();
   // its own material: cached materials are shared, and this light changes colour
   robo.light = robo.g.userData.hat.userData.light;
   robo.light.material = new T.MeshBasicMaterial({ color: '#7fd8ff' });
@@ -439,8 +493,99 @@ function dressPlayer() {
   M.dress(player.g, ap.color, s.wardrobe.hat);
 }
 
+/* ---------- Factory setup: the machine line along the near wall ---------- */
+// Bars ride the belt through three arches (unwrap and ticket check, wrap, seal) and are boxed
+// onto a shelf; counter sellers carry the boxes to the Sales counter, one per waiting customer.
+let mach = null;
+const sellers = [];
+const facRate = () => .6 * (1 + .4 * s.fac.speed) * (1 + s.fac.wide); // bars a second
+const BAR_GAP = 1.1, PER_LANE = Math.ceil((BELT.x1 - BELT.x0) / BAR_GAP);
+function buildMachine() {
+  const g = new T.Group(); scene.add(g);
+  const L = BELT.x1 - BELT.x0, cx = (BELT.x0 + BELT.x1) / 2, steel = M.mat('#8d99a6'), dk = M.mat('#4b5560');
+  g.add(M.mesh(M.box(L, .8, 1.5), steel, cx, .42, BELT.z));
+  g.add(M.mesh(M.box(L, .1, 1.4), M.mat('#2b2f36'), cx, .86, BELT.z, false));
+  for (let x = BELT.x0 + .5; x < BELT.x1; x += 2) g.add(M.mesh(M.box(.08, .02, 1.4), dk, x, .92, BELT.z, false));
+  g.add(M.mesh(M.box(1.6, 1.8, 1.8), M.mat('#ff5d8f'), BELT.x0 - .7, .9, BELT.z)); // hopper fed from Lot M
+  g.add(M.mesh(M.box(1.2, .2, 1.2), M.crateMaterial(), BELT.x0 - .7, 1.9, BELT.z, false));
+  for (const [x, c] of ARCHES) {
+    for (const dz of [-.85, .85]) g.add(M.mesh(M.box(.16, 2, .16), dk, x, 1, BELT.z + dz));
+    g.add(M.mesh(M.box(.5, .3, 1.9), M.mat(c), x, 2.05, BELT.z));
+  }
+  // the shelf at the end, where finished boxes wait for a seller
+  g.add(M.mesh(M.box(2, 1, 2.4), M.mat('#c08a52'), 7.2, .5, 14.95));
+  const boxes = [];
+  for (let i = 0; i < 8; i++) { const b = M.giftBox(true); b.position.set(6.75 + (i % 2) * .9, 1.15 + (i / 4 | 0) * .55, 14.5 + ((i >> 1) % 2) * .9); b.visible = false; g.add(b); boxes.push(b); }
+  const bars = [];
+  for (let i = 0; i < PER_LANE * 3; i++) { const b = M.bar(COLORS[i % COLORS.length]); b.userData.st = -1; g.add(b); bars.push(b); }
+  const cols = [world.addStatic(BELT.x0 - 1.5, BELT.z - .9, BELT.x1, BELT.z + .9, 2)];
+  STATIONS.mout = { id: 'mout', name: 'Machine boxes', front: [7.2, 12.7], box: [6.2, 13.75, 8.2, 16.15, 1.1] };
+  const st = STATIONS.mout, b = st.box;
+  st.collider = world.addStatic(b[0], b[1], b[2], b[3], b[4]); cols.push(st.collider);
+  st.center = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+  const lbl = [addLabel('Factory setup', [-5, 3.3, BELT.z], { scale: 2.8 }), addLabel('Machine boxes', [7.2, 3, 15], { scale: 2.4 })];
+  mach = { g, boxes, bars, cols, lbl, off: 0 };
+}
+function syncMachine() {
+  if (s.fac.built && !mach) buildMachine();
+  if (!s.fac.built && mach) {
+    scene.remove(mach.g);
+    for (const c of mach.cols) { const i = world.statics.indexOf(c); if (i >= 0) world.statics.splice(i, 1); }
+    for (const l of mach.lbl) { scene.remove(l); const i = labels.findIndex(o => o.l === l); if (i >= 0) labels.splice(i, 1); }
+    delete STATIONS.mout; mach = null;
+  }
+  syncSellers();
+}
+function syncSellers() {
+  const n = mach ? 1 + s.fac.sell : 0;
+  while (sellers.length < n) {
+    const w = makeAgent({ worker: true, coat: '#fff3e6', apron: '#ff5d8f', hat: 'cap', hatColor: '#ff5d8f' });
+    w.seller = true; w.slot = sellers.length + 3;
+    w.g.position.set(7.2 - sellers.length * .8, 0, 12.2);
+    sellers.push(w); refreshCarry(w);
+  }
+  while (sellers.length > n) scene.remove(sellers.pop().g);
+}
+function machineBar() {
+  if (s.lot < 1) { s.lot = LOT_SIZE; s.lotNo++; log('Lot M is empty. A fresh lot of 1,000,000 bars arrives.'); }
+  s.lot--; s.opened++; s.fac.made++;
+  if (Math.random() < chance()) foundTicket(' by the machine', new T.Vector3(ARCHES[0][0], 1.4, BELT.z));
+  if (s.fac.made % TRAY === 0) s.fac.stock++;
+  ui.dirty = true;
+}
+function updateMachine(dt) {
+  const f = s.fac, full = f.stock >= shelfMax(f.stack);
+  if (!full) {
+    f.acc += dt * facRate();
+    while (f.acc >= 1 && f.stock < shelfMax(f.stack)) { f.acc--; machineBar(); }
+  }
+  // what you see: bars sliding along the belt, changing look as they pass each arch
+  mach.off = (mach.off + dt * (full ? 0 : 1.2 * (1 + .4 * f.speed))) % BAR_GAP;
+  const lanes = 1 + f.wide, span = lanes > 1 ? .9 / (lanes - 1) : 0;
+  mach.bars.forEach((b, i) => {
+    const lane = i / PER_LANE | 0, k = i % PER_LANE;
+    if (lane >= lanes) { b.visible = false; return; }
+    const x = BELT.x0 + .3 + k * BAR_GAP + mach.off + (lane % 2) * BAR_GAP / 2;
+    if (x > BELT.x1 - .3) { b.visible = false; return; }
+    b.visible = true;
+    b.position.set(x, .95, BELT.z - (lanes > 1 ? .45 : 0) + lane * span);
+    const st = x < ARCHES[0][0] ? 0 : x < ARCHES[1][0] ? 1 : x < ARCHES[2][0] ? 2 : 3;
+    if (b.userData.st !== st) { b.userData.st = st; M.setBar(b, st, false); }
+  });
+  mach.boxes.forEach((b, i) => b.visible = i < Math.min(8, f.stock));
+}
+function takeMachineBox(a) {
+  if (s.fac.stock <= 0) return;
+  s.fac.stock--;
+  a.carry = { kind: 'box', bars: Array.from({ length: TRAY }, () => ({ stage: 4, c: COLORS[Math.random() * COLORS.length | 0], t: false })) };
+  refreshCarry(a);
+  if (!a.worker) sfx.crate();
+  ui.dirty = true; save();
+}
+
 function nextStation(a) {
   const c = a.carry;
+  if (a.seller) return c.kind === 'box' ? 'sell' : 'mout';
   if (c.kind === 'none') return 'lot';
   if (c.kind === 'crate') return 'open';
   if (c.kind === 'box') return 'sell';
@@ -524,15 +669,16 @@ function turn(a, dt) {
 
 /* ================= actions ================= */
 function actionFor(a, st) {
-  const c = a.carry, slow = a.worker ? WORKER_SLOW : 1, fast = 1 / (1 + s.up.fingers);
+  // Quick fingers speeds up every table job, unwrapping included; workers get Worker training on top
+  const c = a.carry, slow = a.worker ? crewSlow() : 1, fast = 1 / (1 + s.up.fingers);
   const idx = stage => c.kind === 'bars' ? c.bars.findIndex(b => b.stage === stage) : -1;
   switch (st.id) {
     case 'lot':
       if (c.kind === 'none') return { dur: .45 * slow, label: 'Taking a crate', done: () => takeCrate(a) };
       break;
     case 'open':
-      if (c.kind === 'crate') return { dur: .7 * slow, label: 'Opening the crate', done: () => openCrate(a) };
-      if (idx(0) >= 0) { const i = idx(0); return { dur: .5 * slow, label: `Unwrapping bar ${i + 1} of 5`, done: () => unwrap(a, i) }; }
+      if (c.kind === 'crate') return { dur: .7 * fast * slow, label: 'Opening the crate', done: () => openCrate(a) };
+      if (idx(0) >= 0) { const i = idx(0); return { dur: .5 * fast * slow, label: `Unwrapping bar ${i + 1} of ${c.bars.length}`, done: () => unwrap(a, i) }; }
       break;
     case 'wrap':
       if (idx(1) >= 0) { const i = idx(1); return { dur: .55 * fast * slow, label: `Rewrapping bar ${i + 1}`, done: () => stage(a, i, 2, sfx.wrap) }; }
@@ -543,8 +689,12 @@ function actionFor(a, st) {
     case 'pack':
       if (idx(3) >= 0) { const i = idx(3); return { dur: .5 * fast * slow, label: `Packing bar ${i + 1} into the box`, done: () => stage(a, i, 4, sfx.pack) }; }
       break;
+    case 'mout':
+      if (c.kind === 'none' && s.fac.stock > 0) return { dur: .35 * slow, label: 'Taking a box from the machine', done: () => takeMachineBox(a) };
+      break;
     case 'sell':
-      if (c.kind === 'box') return { dur: .45 * slow, label: 'Selling the box', done: () => sellBox(a) };
+      // counter sellers wait for a customer at the counter; you and the workers can always sell
+      if (c.kind === 'box' && (!a.seller || waiting().some(q => q.state === 'wait'))) return { dur: .45 * slow, label: 'Selling the box', done: () => sellBox(a) };
       break;
   }
   return null;
@@ -552,16 +702,17 @@ function actionFor(a, st) {
 function handsPos(a) { const v = new T.Vector3(); a.vis.crate.getWorldPosition(v); return v; }
 
 function takeCrate(a) {
-  if (s.lot < TRAY) { s.lot = LOT_SIZE; s.lotNo++; log('Lot M is empty. A fresh lot of 1,000,000 bars arrives.'); }
-  s.lot -= TRAY;
-  a.carry = { kind: 'crate' };
+  const n = tray();
+  if (s.lot < n) { s.lot = LOT_SIZE; s.lotNo++; log('Lot M is empty. A fresh lot of 1,000,000 bars arrives.'); }
+  s.lot -= n;
+  a.carry = { kind: 'crate', n };
   refreshCarry(a);
   if (!a.worker) sfx.crate();
   ui.dirty = true; save();
 }
 function openCrate(a) {
   const p = handsPos(a);
-  a.carry = { kind: 'bars', bars: Array.from({ length: TRAY }, () => ({ stage: 0, c: COLORS[Math.random() * COLORS.length | 0], t: false })) };
+  a.carry = { kind: 'bars', bars: Array.from({ length: Math.min(MAX_TRAY, a.carry.n || tray()) }, () => ({ stage: 0, c: COLORS[Math.random() * COLORS.length | 0], t: false })) };
   refreshCarry(a);
   // lid and flaps fly off; the empty crate gets tossed aside
   const side = new T.Vector3(Math.cos(a.g.rotation.y), 0, -Math.sin(a.g.rotation.y));
@@ -583,18 +734,22 @@ function unwrap(a, i) {
   const m = M.mesh(M.box(.26, .02, .16), M.mat(b.c), p.x, p.y + .3, p.z);
   world.add(new Body(m, .13, .02, .08, { life: 5, bounce: .35, mass: .1 })).push((Math.random() - .5) * 3, 4, (Math.random() - .5) * 3, 16);
   if (Math.random() < ch) {
-    b.t = true; s.tickets++;
-    const prize = 250 * s.tickets;
-    s.money += prize; s.earned += prize;
-    log(`Golden ticket #${s.tickets} found in bar ${fmt(s.opened)}${a.robo ? ' by the Robo helper' : a.worker ? ' by a worker' : ''}! +${money(prize)}`);
-    refreshCarry(a);
-    sfx.ticket(); confetti(p);
-    floatAt(p, 'TICKET!');
-    updateTrophies();
-    showTicket(prize);
+    b.t = true; refreshCarry(a);
+    foundTicket(a.robo ? ' by the Robo helper' : a.worker ? ' by a worker' : '', p);
   } else if (!a.worker) sfx.unwrap();
   refreshCarry(a);
   ui.dirty = true; save();
+}
+function foundTicket(by, p) {
+  s.tickets++;
+  const prize = ticketPrize(s.tickets);
+  s.money += prize; s.earned += prize;
+  log(`Golden ticket #${s.tickets} found in bar ${fmt(s.opened)}${by}! +${money(prize)}`);
+  sfx.ticket(); confetti(p);
+  floatAt(p, 'TICKET!');
+  updateTrophies();
+  showTicket(prize);
+  emit('cth:progress', progress());
 }
 function stage(a, i, to, sound) {
   const b = a.carry.bars[i];
@@ -608,7 +763,7 @@ function stage(a, i, to, sound) {
 const sales = [];
 function sellBox(a) {
   const p = handsPos(a);
-  let price = boxPrice() * (doubleCash() ? 2 : 1), extra = '';
+  let price = boxPrice(a.carry.bars ? a.carry.bars.length : tray()) * (doubleCash() ? 2 : 1), extra = '';
   if (rush.active) {
     s.money += price; s.earned += price; s.rushes++;
     log(`Rush order filled! +${money(price)} bonus.`);
@@ -654,7 +809,7 @@ const OFFERS = [
     give() { s.boost.luck += 10; log('Bonus: the next 10 bars have double ticket luck!'); } },
   { id: 'box', name: 'Ready-made box', desc: 'A full box of sealed bars appears in your hands, ready to sell',
     ok: () => player.carry.kind === 'none', why: 'Empty your hands first',
-    give() { player.carry = { kind: 'box', bars: Array.from({ length: TRAY }, () => ({ stage: 4, c: COLORS[Math.random() * COLORS.length | 0], t: false })) }; refreshCarry(player); log('Bonus: a ready-made box! Take it to the Sales counter.'); } }
+    give() { player.carry = { kind: 'box', bars: Array.from({ length: tray() }, () => ({ stage: 4, c: COLORS[Math.random() * COLORS.length | 0], t: false })) }; refreshCarry(player); log('Bonus: a ready-made box! Take it to the Sales counter.'); } }
 ];
 function renderBonus() {
   const cd = CTHAds.cooldownLeft();
@@ -717,6 +872,66 @@ function buy(id) {
   if (id === 'helper') syncWorkers();
   ui.dirty = true; renderUI(); save();
 }
+// progress for other scripts on the page (the website's leaderboard listens for these)
+function progress() { return { hunts: s.hunts, tickets: s.tickets, opened: s.opened, boxes: s.boxes, earned: Math.floor(s.earned), rank: rankOf(s.hunts) }; }
+function emit(name, detail) { try { dispatchEvent(new CustomEvent(name, { detail })); } catch (e) { } }
+// flush(): write the newest progress to storage now; freeze(): stop saving (before a moved-in save reloads the page)
+window.CTHGame = { progress, flush: () => saveNow(), freeze() { frozen = true; clearTimeout(saveT); } };
+// Ticket office (sell a full set of tickets) and the Golden store (paid in golden stars)
+function renderOffice() {
+  const full = s.tickets >= TICKETS;
+  const next = RANKS.find(r => r[0] > s.hunts);
+  const html = `<div class="up"><h3>${rankOf(s.hunts)}<em>${s.hunts} hunt${s.hunts === 1 ? '' : 's'} done · ★ ${s.stars}</em></h3>` +
+    `<p>${full ? `All 5 tickets found! Sell them for ${money(officePays())} and 5 golden stars, and start hunt ${s.hunts + 2}.`
+      : `Hunt ${s.hunts + 1}: ${s.tickets} of 5 tickets found. Find all 5 to sell them here${next ? ` and move up to ${next[1]}` : ''}.`}</p>` +
+    `<button class="btn" data-office ${full ? '' : 'disabled'}>${full ? 'Sell 5 tickets' : `${s.tickets}/5`}</button></div>`;
+  if (html !== ui.officeHtml) { ui.officeHtml = html; $('office').innerHTML = html; }
+  const g = s.hunts < 1 ? `<p class="locked">Find all 5 golden tickets and sell them at the Ticket office to open the Golden store.</p>` :
+    GOLD.map(x => {
+      const own = hasGold(x.id);
+      return `<div class="up"><h3>${x.name}<em>${own ? 'Owned' : '★ ' + x.stars}</em></h3><p>${x.desc}</p>` +
+        `<button class="btn" data-gold="${x.id}" ${own || s.stars < x.stars ? 'disabled' : ''}>${own ? (x.kind ? 'In wardrobe' : 'Owned') : '★ ' + x.stars}</button></div>`;
+    }).join('');
+  if (g !== ui.goldHtml) { ui.goldHtml = g; $('gstore').innerHTML = g; }
+  const f = s.fac;
+  const fh = !f.built && s.hunts < FAC_UNLOCK ?
+    `<p class="locked">Sell all 5 golden tickets twice (${s.hunts}/${FAC_UNLOCK} done) to unlock the Factory setup: a machine line that unwraps, checks for tickets, wraps and boxes bars by itself, with sellers at the counter.</p>` :
+    !f.built ? `<div class="up"><h3>Machine line<em>Unlocked</em></h3><p>A belt runs bars past the unwrap, wrap and seal arches into boxes, and finds golden tickets on the way. A seller carries the boxes to the counter.</p>` +
+      `<button class="btn" data-fac="build" ${s.money < FAC_COST ? 'disabled' : ''}>${money(FAC_COST)}</button></div>` :
+    `<p class="locked">Machine line: ${(facRate()).toFixed(1)} bars a second, ${1 + f.sell} seller${f.sell ? 's' : ''}, shelf for ${shelfMax(f.stack)} boxes.</p>` +
+    FAC_UP.map(u => {
+      const l = f[u.id], maxed = l >= u.max, c = u.cost(l);
+      return `<div class="up"><h3>${u.name}<em>Lv ${l}/${u.max}</em></h3><p>${u.desc(l)}</p><button class="btn" data-fac="${u.id}" ${maxed || s.money < c ? 'disabled' : ''}>${maxed ? 'Maxed' : money(c)}</button></div>`;
+    }).join('');
+  if (fh !== ui.facHtml) { ui.facHtml = fh; $('fac').innerHTML = fh; }
+}
+$('fac').addEventListener('click', e => {
+  const b = e.target.closest('[data-fac]'); if (!b || b.disabled) return;
+  const id = b.dataset.fac, f = s.fac;
+  if (id === 'build') {
+    if (f.built || s.hunts < FAC_UNLOCK || s.money < FAC_COST) return;
+    s.money -= FAC_COST; f.built = true; syncMachine();
+    log('The machine line is running! Boxes wait on the shelf for your sellers.');
+  } else {
+    const u = FAC_UP.find(x => x.id === id), l = f[id];
+    if (!u || !f.built || l >= u.max || s.money < u.cost(l)) return;
+    s.money -= u.cost(l); f[id]++;
+    if (id === 'sell') syncSellers();
+    log(`Factory setup: ${u.name} level ${f[id]}.`);
+  }
+  sfx.buy(); ui.dirty = true; renderUI(); save();
+});
+$('office').addEventListener('click', e => { if (e.target.closest('[data-office]')) sellTickets(); });
+$('gstore').addEventListener('click', e => {
+  const b = e.target.closest('[data-gold]'); if (!b) return;
+  const x = GOLD.find(g => g.id === b.dataset.gold);
+  if (!x || hasGold(x.id) || s.stars < x.stars || s.hunts < 1) return;
+  s.stars -= x.stars; s.gold.push(x.id);
+  if (x.kind) { if (!s.wardrobe.own.includes(x.id)) s.wardrobe.own.push(x.id); s.wardrobe[x.kind] = x.id; dressPlayer(); }
+  if (x.id === 'crew') syncWorkers();
+  log(`Golden store: ${x.name}!`); sfx.buy();
+  ui.dirty = true; renderUI(); save();
+});
 $('wardrobe').addEventListener('click', e => {
   const b = e.target.closest('[data-wear]'); if (!b) return;
   const [kind, id] = b.dataset.wear.split(':');
@@ -734,8 +949,8 @@ $('wardrobe').addEventListener('click', e => {
 });
 function statsHTML() {
   const ch = chance();
-  return [['Ticket chance', ch ? '1 in ' + fmt(Math.round(1 / ch)) : 'all found'], ['Bars opened', fmt(s.opened)],
-    ['Boxes sold', fmt(s.boxes)], ['Bar price', money(barPrice())], ['Total earned', money(s.earned)]]
+  return [['Rank', rankOf(s.hunts)], ['Ticket chance', ch ? '1 in ' + fmt(Math.round(1 / ch)) : 'all found'], ['Bars opened', fmt(s.opened)],
+    ['Boxes sold', fmt(s.boxes)], ['Box price', money(boxPrice())], ['Total earned', money(s.earned)]]
     .map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('');
 }
 function renderUI() {
@@ -743,6 +958,8 @@ function renderUI() {
   $('money').textContent = money(s.money);
   $('lot').textContent = fmt(s.lot);
   [...$('tix').children].forEach((t, i) => t.classList.toggle('on', i < s.tickets));
+  $('tixLbl').textContent = s.hunts ? `Hunt ${s.hunts + 1} tickets` : 'Golden tickets';
+  renderOffice();
   const st = statsHTML();
   $('stats').innerHTML = st; $('shopStats').innerHTML = st;
   UP.forEach((u, i) => {
@@ -753,8 +970,9 @@ function renderUI() {
     btn.disabled = maxed || s.money < c;
   });
   const W = s.wardrobe;
-  // gift items show where gift codes can be used (the website), or once they're owned
-  $('wardrobe').innerHTML = [...APRONS.map(x => ['apron', x]), ...HATS.map(x => ['hat', x])].filter(([, x]) => !x.gift || WEB || W.own.includes(x.id)).map(([kind, x]) => {
+  // gift items show where gift codes can be used (the website), or once they're owned;
+  // Golden store outfits show once they're bought
+  $('wardrobe').innerHTML = [...APRONS.map(x => ['apron', x]), ...HATS.map(x => ['hat', x])].filter(([, x]) => x.golden ? W.own.includes(x.id) : !x.gift || WEB || W.own.includes(x.id)).map(([kind, x]) => {
     const own = W.own.includes(x.id), on = W[kind] === x.id;
     const sub = on ? 'Wearing' : own ? 'Wear it' : x.gift ? 'Gift code' : money(x.cost);
     return `<button data-wear="${kind}:${x.id}" class="${on ? 'on' : ''}" ${!own && !x.gift && s.money < x.cost ? 'disabled' : ''}><span class="sw" style="background:${x.color}"></span><span>${x.name}<small>${sub}</small></span></button>`;
@@ -764,6 +982,7 @@ function renderUI() {
   $('sound').textContent = s.sound ? 'Sound on' : 'Sound off';
   $('sound').setAttribute('aria-pressed', s.sound);
   $('music').textContent = 'Music: ' + (s.music ? 'on' : 'off');
+  renderUndo();
   if (lotSign && lotSign.userData.shown !== s.lot) { lotSign.userData.shown = s.lot; lotSign.userData.set('LOT M', fmt(s.lot) + ' bars'); }
   if ($('bonus').classList.contains('show')) renderBonus();
 }
@@ -786,12 +1005,15 @@ function renderHands() {
   else if (c.kind === 'box') html = `<svg class="wide" viewBox="0 0 52 40"><rect x="3" y="12" width="46" height="26" rx="3" fill="#c08a52"/><rect x="1" y="7" width="50" height="8" rx="2" fill="#d9a46a"/><rect x="23" y="7" width="6" height="31" fill="#ff5d8f"/><rect x="1" y="17" width="50" height="5" fill="#ff5d8f"/></svg>`;
   else if (c.kind === 'bars') html = c.bars.map(barSVG).join('');
   $('hands').innerHTML = html;
+  $('hands').classList.toggle('many', c.kind === 'bars' && c.bars.length > TRAY);
 }
 function renderEffects() {
   const fx = [];
   if (rush.active) fx.push(`<div class="fx rush">Rush order · ${clock(rush.left)} · 2× pay</div>`);
   if (doubleCash()) fx.push(`<div class="fx gold">Double cash · ${clock((s.boost.cashUntil - s.played) / 1000)}</div>`);
   if (s.boost.luck > 0 && s.tickets < TICKETS) fx.push(`<div class="fx gold">Lucky bars · ${s.boost.luck} left</div>`);
+  if (s.tickets >= TICKETS) fx.push(`<div class="fx gold">5 tickets to sell · Upgrade board</div>`);
+  if (mach && s.fac.stock >= shelfMax(s.fac.stack)) fx.push(`<div class="fx">Machine shelf full · ${s.fac.stock} boxes</div>`);
   if (robo) fx.push(`<div class="fx robo">Robo helper · ${roboWorking() ? 'working' : 'charging'} · ${clock(roboLeft())}</div>`);
   const h = fx.join('');
   if (h !== ui.fxHtml) { ui.fxHtml = h; $('effects').innerHTML = h; }
@@ -802,6 +1024,7 @@ function playerHint(near) {
   const nx = STATIONS[nextStation(player)], c = player.carry;
   if (player.busy) return player.busy.act.label + '…';
   if (near && near.id === 'board') return `Upgrade board: ${key} to shop.`;
+  if (near && near.id === 'mout' && c.kind === 'none') return s.fac.stock ? `Machine boxes: ${key} to take a box (${s.fac.stock} ready).` : 'Machine boxes: the next box is on its way.';
   if (near === nx) {
     const left = c.bars ? c.bars.filter(b => b.stage === ['open', 'wrap', 'seal', 'pack'].indexOf(nx.id)).length : 0;
     const what = { lot: 'take a crate', open: c.kind === 'crate' ? 'open the crate' : `unwrap a bar (${left} left)`,
@@ -851,10 +1074,23 @@ function modal(title, text, btns) {
   $('mArt').innerHTML = TICKET_ART;
   $('mTitle').textContent = title; $('mText').textContent = text;
   $('mBtns').innerHTML = '';
-  btns.forEach(([label, fn, ghost]) => {
+  btns.forEach(([label, fn, ghost, hold]) => {
     const b = document.createElement('button');
     b.className = ghost ? 'ghost' : 'btn'; b.textContent = label;
-    b.onclick = () => { closeOverlay('modal'); fn && fn(); };
+    if (hold) {
+      // press and hold for 2 seconds; a tap or click does nothing
+      b.classList.add('hold');
+      let t0 = 0, raf = 0;
+      const stop = () => { cancelAnimationFrame(raf); t0 = 0; b.style.setProperty('--p', '0%'); };
+      const tick = () => {
+        const k = Math.min(1, (performance.now() - t0) / 2000);
+        b.style.setProperty('--p', k * 100 + '%');
+        if (k >= 1) { stop(); closeOverlay('modal'); fn && fn(); } else raf = requestAnimationFrame(tick);
+      };
+      b.addEventListener('pointerdown', e => { e.preventDefault(); t0 = performance.now(); raf = requestAnimationFrame(tick); });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop);
+      b.addEventListener('contextmenu', e => e.preventDefault());
+    } else b.onclick = () => { closeOverlay('modal'); fn && fn(); };
     $('mBtns').appendChild(b);
   });
   openOverlay('modal');
@@ -863,13 +1099,47 @@ function showTicket(prize) {
   if (s.tickets >= TICKETS && !s.won) {
     s.won = true;
     const mins = Math.max(1, Math.round(s.played / 60000));
-    modal('All 5 tickets found!', `You opened ${fmt(s.opened)} bars and earned ${money(s.earned)} in about ${mins} minute${mins > 1 ? 's' : ''}. Lot M has no secrets left.`,
-      [['Keep running the factory'], ['Start a new game', newGame, true]]);
+    modal('All 5 tickets found!', `You opened ${fmt(s.opened)} bars and earned ${money(s.earned)} in about ${mins} minute${mins > 1 ? 's' : ''}. ` +
+      `The ticket office will buy all 5 for ${money(officePays())} and 5 golden stars, and 5 new tickets get hidden in Lot M.`,
+      [[`Sell the tickets`, sellTickets], ['Keep them for now', null, true]]);
   } else {
     modal(`Golden ticket #${s.tickets}!`, `Found in bar ${fmt(s.opened)}. The ticket office pays ${money(prize)}. ${TICKETS - s.tickets} still hidden in Lot M.`, [['Back to the floor']]);
   }
 }
+// the Ticket office buys a full set of 5: cash, golden stars, a new rank and a new, harder hunt
+function sellTickets() {
+  if (s.tickets < TICKETS) return;
+  const pay = officePays(), before = rankOf(s.hunts);
+  s.money += pay; s.earned += pay; s.stars += 5; s.hunts++;
+  s.tickets = 0; s.won = false; s.boost.luck = 0;
+  const rank = rankOf(s.hunts);
+  log(`Sold 5 golden tickets for ${money(pay)} and 5 golden stars. Hunt ${s.hunts + 1} begins!`);
+  updateTrophies(); sfx.bonus(); confetti(player.g.position.clone().setY(1.5));
+  ui.dirty = true; renderUI(); saveNow();
+  emit('cth:progress', progress());
+  emit('cth:hunt-start', { hunts: s.hunts });
+  modal(rank !== before ? `New rank: ${rank}!` : `Hunt ${s.hunts + 1} begins!`,
+    `The ticket office paid ${money(pay)} and 5 golden stars (you have ${s.stars}). 5 new golden tickets are hidden in Lot M, a little deeper this time, and each one pays more. ` +
+    (s.hunts === FAC_UNLOCK && !s.fac.built ? 'The Factory setup is unlocked: build your machine line at the Upgrade board!' : 'Spend your stars in the Golden store at the Upgrade board.'), [['Back to the floor']]);
+}
+// the save from just before New game, so an accidental reset can be undone from the menu
+const UNDO = 'choc-ticket-hunt-3d-undo';
+const undoSave = () => { try { const d = JSON.parse(store().getItem(UNDO) || 'null'); return d && d.up ? d : null; } catch (e) { return null; } };
+function renderUndo() {
+  const d = undoSave(), b = $('undo');
+  if (!b) return;
+  b.hidden = !d || (s.opened > d.opened && s.hunts >= (d.hunts | 0)); // hide once the new game has gone further
+  if (d) b.textContent = `Undo new game (${fmt(d.opened || 0)} bars)`;
+}
+function undoNewGame() {
+  const d = undoSave(); if (!d) return;
+  frozen = true; clearTimeout(saveT);
+  try { store().setItem(KEY, JSON.stringify(d)); store().removeItem(UNDO); } catch (e) { }
+  location.reload();
+}
 function newGame() {
+  saveNow();
+  if (s.opened > 0 || s.money > 0 || s.hunts > 0) { try { store().setItem(UNDO, JSON.stringify(s)); } catch (e) { } }
   const keep = { sound: s.sound, music: s.music, quality: s.quality, gift: s.gift, giftSeen: s.giftSeen };
   s = Object.assign(fresh(), keep);
   giftItems();
@@ -878,10 +1148,13 @@ function newGame() {
   dressPlayer();
   syncWorkers();
   if (robo) { robo.carry = { kind: 'none' }; robo.busy = null; robo.on = roboWorking(); refreshCarry(robo); robo.g.position.set(DOCK[0], 0, DOCK[1]); }
+  syncMachine();
   world.clear(b => b.life > 0);
   rush.active = false; rush.next = 35;
   updateTrophies();
   ui.dirty = true; renderUI(); saveNow();
+  emit('cth:progress', progress());
+  emit('cth:hunt-start', { hunts: 0 });
 }
 
 /* ---------- ideas form and gift code (website only) ---------- */
@@ -1012,7 +1285,19 @@ $('closeBonus').addEventListener('click', () => closeOverlay('bonus'));
 $('sound').addEventListener('click', e => { s.sound = !s.sound; A.setSound(s.sound); ui.dirty = true; save(); e.currentTarget.blur(); });
 $('music').addEventListener('click', () => { s.music = !s.music; A.setMusic(s.music && started); ui.dirty = true; renderUI(); save(); });
 $('quality').addEventListener('click', () => { setQuality(s.quality === 'high' ? 'low' : 'high'); autoQ.done = true; save(); });
-$('reset').addEventListener('click', () => { closeOverlay('menu'); modal('Start over?', 'Your cash, upgrades, workers, bought outfits and tickets will be cleared.', [['Yes, new game', () => { newGame(); }], ['Cancel', null, true]]); });
+// New game is hard to hit by accident: Cancel comes first (Esc picks it), and starting over
+// needs the button held for 2 seconds. The old save is kept for "Undo new game" in the menu.
+$('reset').addEventListener('click', () => {
+  closeOverlay('menu');
+  modal('Start over?', `Your cash, upgrades, workers, bought outfits, tickets and hunts will be cleared (${fmt(s.opened)} bars opened). Hold the red button for 2 seconds to start over.`,
+    [['Cancel, keep my game'], ['Hold to start over', () => { newGame(); log('New game started. Changed your mind? Choose Undo new game in the menu.'); }, true, true]]);
+});
+$('undo').addEventListener('click', () => {
+  const d = undoSave(); if (!d) return;
+  closeOverlay('menu');
+  modal('Undo new game?', `Bring back your old game with ${fmt(d.opened || 0)} bars opened, ${money(d.money || 0)} and ${d.hunts | 0} hunt${(d.hunts | 0) === 1 ? '' : 's'} done? This game will be replaced.`,
+    [['Cancel'], ['Bring it back', undoNewGame]]);
+});
 
 /* ================= main loop ================= */
 const camPos = new T.Vector3(), camLook = new T.Vector3();
@@ -1081,7 +1366,7 @@ function updateWorker(w, dt, park) {
   const p = w.g.position;
   if (w.busy) { stepBusy(w, dt); w.speed = 0; M.animate(w.g, dt, 0, w.carry.kind !== 'none', true); turn(w, dt); return; }
   const st = park ? null : STATIONS[nextStation(w)];
-  const off = (w.slot - 1) * .7;
+  const off = SLOT_OFF[w.slot % SLOT_OFF.length];
   const tx = park ? park[0] : st.front[0] + (st.id === 'pack' ? 0 : off), tz = park ? park[1] : st.front[1] + (st.id === 'pack' ? off : 0);
   const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
   if (park ? d < .2 : d < .25 || (d < 1.2 && distToStation(p, st) < 1.3)) {
@@ -1097,7 +1382,7 @@ function updateWorker(w, dt, park) {
     }
     const [wx, wz] = w.wp || [tx, tz];
     const ex = wx - p.x, ez = wz - p.z, ed = Math.hypot(ex, ez) || 1;
-    const sp = Math.min(WORKER_WALK, d * 4);
+    const sp = Math.min(crewWalk(), d * 4);
     w.vel.set(ex / ed * sp, 0, ez / ed * sp);
     p.x += w.vel.x * dt; p.z += w.vel.z * dt;
     collide(p, .42);
@@ -1161,6 +1446,7 @@ function frame(now) {
     nx = updatePlayer(dt);
     for (const w of workers) updateWorker(w, dt);
     if (robo) updateRobo(dt);
+    if (mach) { updateMachine(dt); for (const w of sellers) updateWorker(w, dt); }
     const pushers = agents().map(a => ({ x: a.g.position.x, z: a.g.position.z, r: .45, h: 1.2, vx: a.vel.x, vz: a.vel.z }));
     world.step(dt, pushers);
     updateCustomers(dt);
@@ -1190,6 +1476,7 @@ dressPlayer();
 refreshCarry(player);
 syncWorkers();
 syncRobo();
+syncMachine();
 updateTrophies();
 setQuality(s.quality || 'high');
 for (let i = 0; i < 2; i++) spawnCustomer();
@@ -1207,9 +1494,25 @@ $('play').focus();
 // first visit to the website: tell the player about the ideas form and its gift
 if (WEB && !s.giftSeen) { s.giftSeen = true; save(); openGift(true); }
 
-// small hook for automated tests and future tools
-window.CTH = { get s() { return s; }, get robo() { return robo; }, roboWorking, DOCK, player, workers, customers, rush, world, STATIONS, OFFERS,
+// saves from before the Ticket office opened: tell players who already hold all 5 tickets
+if (s.tickets >= TICKETS) log('The Ticket office now buys golden tickets! Sell your 5 at the Upgrade board.');
+
+// small hook for automated tests, only on a local test server: it can edit and speed up the game
+if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.CTH = { get s() { return s; }, get robo() { return robo; }, get mach() { return mach; }, sellers, roboWorking, DOCK, player, workers, customers, rush, world, STATIONS, OFFERS,
   setSteps(n) { simSteps = Math.max(1, n | 0); },
+  refresh() { ui.dirty = true; renderUI(); }, // redraw after a test edits the save directly
+  // god mode for testing: unlock and max everything, build the machine, optionally speed time up
+  god(speed = 1) {
+    s.money = 1e9; s.hunts = Math.max(s.hunts, 10); s.stars = 999;
+    for (const u of UP) s.up[u.id] = u.max;
+    for (const g of GOLD) { if (!s.gold.includes(g.id)) s.gold.push(g.id); if (g.kind && !s.wardrobe.own.includes(g.id)) s.wardrobe.own.push(g.id); }
+    for (const x of [...APRONS, ...HATS]) if (!x.gift && !s.wardrobe.own.includes(x.id)) s.wardrobe.own.push(x.id);
+    s.fac.built = true; for (const u of FAC_UP) s.fac[u.id] = u.max;
+    syncWorkers(); syncMachine(); dressPlayer();
+    simSteps = Math.max(1, speed | 0);
+    ui.dirty = true; renderUI(); save();
+    return { workers: workers.length, sellers: sellers.length, machine: !!mach, rank: rankOf(s.hunts), barsPerSec: +facRate().toFixed(2), chance: '1 in ' + Math.round(1 / (baseChance() || 1e-9)) };
+  },
   teleport(id) { const f = STATIONS[id].front; player.g.position.set(f[0], 0, f[1]); player.vel.set(0, 0, 0); },
   // move like the joystick (x right, y forward, -1..1) and hold the Action button (for scripted demos)
   input(x, y, act) {

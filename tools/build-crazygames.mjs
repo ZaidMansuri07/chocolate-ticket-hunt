@@ -8,6 +8,7 @@
 // - no links out of the game (CrazyGames rule): no Classic 2D button, no privacy/terms links,
 //   no ideas form or gift codes (so no welcome popup either) and no studio social links
 // - no play counts (js/stats.js is left out; CrazyGames has its own statistics)
+// - no Move save button (js/cloudsave.js is left out; CrazyGames keeps saves through its SDK)
 // - no Bonus button while ads are switched off during Basic Launch
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -26,7 +27,7 @@ mkdirSync(out, { recursive: true });
 const files = [];
 for (const dir of ['js', 'lib', 'fonts']) {
   for (const f of readdirSync(join(root, dir))) {
-    if (f === 'stats.js') continue;
+    if (f === 'stats.js' || f === 'cloudsave.js') continue;
     if (files.includes(f)) throw new Error('build-crazygames: two files named ' + f);
     cpSync(join(root, dir, f), join(out, f));
     files.push(f);
@@ -39,6 +40,7 @@ const swap = (from, to) => {
   html = html.replace(from, to);
 };
 swap('<script src="js/stats.js" data-game="3d"></script>\n', '');
+html = html.replace(/[ \t]*<script src="js\/cloudsave\.js"><\/script>\n?/, ''); // Move save: website only
 swap('<script src="js/ads.js"></script>', '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n<script src="js/ads.js"></script>');
 // the game reads its save at start, so it waits until the SDK (and its Data module) is ready
 swap('<script src="js/game.js"></script>', '<script>CTHPlatform.ready.then(function () { var g = document.createElement(\'script\'); g.src = \'js/game.js\'; document.body.appendChild(g); });</script>');
@@ -46,12 +48,12 @@ swap('<a class="ghost" href="classic.html">Classic 2D game</a>', '');
 // no ideas form, gift codes or studio links: they all lead outside the game
 swap('\n      <button class="ghost" id="giftBtn">Ideas &amp; gift</button>', '');
 const webOnly = html.match(/[ \t]*<!-- website only:[\s\S]*?<!-- \/website only -->\n\n?/g) || [];
-if (webOnly.length !== 2) throw new Error('build-crazygames: expected 2 website-only blocks in index.html (gift popup, studio links), found ' + webOnly.length);
+if (webOnly.length !== 3) throw new Error('build-crazygames: expected 3 website-only blocks in index.html (2D switch, gift popup, studio links), found ' + webOnly.length);
 for (const block of webOnly) html = html.replace(block, '');
 swap('<p class="legal"><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms &amp; credits</a></p>', '');
 swap('<a href="classic.html" style="color:var(--gold)">Play the classic 2D game</a> instead.', 'Try another browser, or turn on hardware acceleration in your browser settings.');
 if (!keepBonus) swap('</style>', '#bonusBtn{display:none!important}\n</style>');
-if (/classic\.html|privacy\.html|terms\.html|stats\.js|docs\.google\.com|id="gift|instagram\.com|x\.com\//.test(html)) throw new Error('build-crazygames: a website-only link is left in index.html');
+if (/classic\.html|privacy\.html|terms\.html|stats\.js|cloudsave\.js|docs\.google\.com|id="gift|instagram\.com|x\.com\//.test(html)) throw new Error('build-crazygames: a website-only link is left in index.html');
 html = html.replace(/(["'])(?:js|lib|fonts)\//g, '$1'); // flat layout
 if (/["'](?:js|lib|fonts)\//.test(html)) throw new Error('build-crazygames: a folder path is left in index.html');
 writeFileSync(join(out, 'index.html'), html);

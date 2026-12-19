@@ -58,6 +58,8 @@ main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px}m
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--gold2)}
 .btn[disabled]{background:#5a3a2a;color:#b49580;box-shadow:0 4px 0 #3a2116;cursor:not-allowed}
 .ghost{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:8px 14px;font-weight:700}
+a.ghost{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
+#to3d{border-color:#f5c542;color:#f5c542}
 .stats{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mute);font-size:14px;padding-bottom:16px}
 .stats b{color:var(--ink)}
 
@@ -115,6 +117,7 @@ footer a:hover{color:var(--ink)}
       <button class="btn" id="sell" disabled>Sell box at counter</button>
       <button class="ghost" id="sound" aria-pressed="true">Sound on</button>
       <button class="ghost" id="reset">New game</button>
+      <a class="ghost" id="to3d" href="./">Switch to 3D</a>
     </div>
     <div class="stats" id="stats"></div>
   </section>

@@ -147,14 +147,16 @@
       h.add(mesh(cyl(.33, .33, .03, 16), mat('#1d1311'), 0, .2, 0));
       h.add(mesh(cyl(.19, .19, .42, 16), mat('#1d1311'), 0, .42, 0));
       h.add(mesh(cyl(.195, .195, .07, 16), mat('#ff5d8f'), 0, .26, 0));
-    } else if (id === 'crown') {
-      const gold = mat('#f5c542', { emissive: '#5a4000' });
+    } else if (id === 'crown' || id === 'diamond') {
+      // the Diamond crown (Golden store) is the crown in ice blue with blue gems
+      const dia = id === 'diamond';
+      const gold = dia ? mat('#bfefff', { emissive: '#1d5a70' }) : mat('#f5c542', { emissive: '#5a4000' });
       h.add(mesh(cyl(.21, .2, .16, 16), gold, 0, .27, 0));
       for (let i = 0; i < 6; i++) {
         const a = i / 6 * Math.PI * 2;
-        h.add(mesh(new T.ConeGeometry(.05, .14, 6), gold, Math.sin(a) * .18, .41, Math.cos(a) * .18));
+        h.add(mesh(new T.ConeGeometry(.05, dia ? .2 : .14, 6), gold, Math.sin(a) * .18, dia ? .44 : .41, Math.cos(a) * .18));
       }
-      h.add(mesh(sph(.04, 6), mat('#e83f6f'), 0, .27, .21, false));
+      h.add(mesh(sph(.04, 6), mat(dia ? '#3a86ff' : '#e83f6f', dia ? { emissive: '#103a80' } : undefined), 0, .27, .21, false));
     } else if (id === 'cap') {
       const c = mesh(sph(.26, 12), mat(color || '#3a86ff'), 0, .1, -.01); c.scale.set(1, .6, 1); h.add(c);
       h.add(mesh(box(.3, .03, .2), mat(color || '#3a86ff'), 0, .1, .26));
@@ -177,7 +179,8 @@
       h.userData.light = mesh(sph(.06, 10), mat('#7fd8ff'), 0, .52, 0, false);
       h.add(h.userData.light);
     } else {
-      const m = mat(color || '#ffffff');
+      // chef hat; the Golden chef hat (Golden store) is the same hat in shiny gold
+      const m = id === 'goldchef' ? mat('#f5c542', { emissive: '#5a4000' }) : mat(color || '#ffffff');
       h.add(mesh(cyl(.21, .2, .26, 14), m, 0, .28, 0));
       const puff = mesh(sph(.29, 12), m, 0, .5, 0); puff.scale.set(1, .7, 1); h.add(puff);
     }
