@@ -6,20 +6,40 @@
    - "crazygames": used when the game runs on CrazyGames with their SDK
      loaded (the CrazyGames build adds the SDK script). Real ads, real revenue.
    CTHPlatform also reports gameplay start/stop and the device type through
-   the SDK when it is there; without the SDK every call does nothing.
+   the SDK when it is there, and keeps the save (CTHPlatform.store); without
+   the SDK those calls do nothing and saves go to localStorage.
    To use another network later, add an adapter below that returns
    a Promise<boolean> (true = the player watched to the end). */
 (function () {
   const COOLDOWN = 150000; // 2.5 minutes between rewarded ads
   let last = -Infinity, busy = false, sdk = null;
 
-  // The CrazyGames SDK (v3) must be initialised before any other call.
+  // The CrazyGames SDK (v3) must be initialised before any other call. If it has not
+  // answered after 8 seconds the game goes on without it for this visit.
   const ready = (async () => {
     const C = window.CrazyGames;
     if (!C || !C.SDK || !C.SDK.init) return null;
-    try { await C.SDK.init(); sdk = C.SDK; } catch (e) { sdk = null; }
+    let late = false;
+    const init = C.SDK.init().then(() => { if (!late) sdk = C.SDK; }, () => { });
+    await Promise.race([init, new Promise(r => setTimeout(r, 8000))]);
+    late = true;
     return sdk;
   })();
+
+  // Saves. On CrazyGames: the SDK's Data module, which keeps a logged-in player's
+  // factory in their CrazyGames account and a guest's in the browser. Everywhere
+  // else (and if the Data module fails): the browser's localStorage.
+  let dataOk = true;
+  const store = {
+    getItem(k) {
+      if (sdk && dataOk) { try { return sdk.data.getItem(k); } catch (e) { dataOk = false; } }
+      try { return localStorage.getItem(k); } catch (e) { return null; }
+    },
+    setItem(k, v) {
+      if (sdk && dataOk) { try { sdk.data.setItem(k, v); return; } catch (e) { dataOk = false; } }
+      try { localStorage.setItem(k, v); } catch (e) { }
+    }
+  };
 
   function crazySDK() {
     return sdk && sdk.ad ? sdk : null;
@@ -57,6 +77,7 @@
 
   window.CTHPlatform = {
     ready,
+    store,
     gameplay(on) {
       try { if (sdk && sdk.game) { if (on) sdk.game.gameplayStart(); else sdk.game.gameplayStop(); } } catch (e) { }
     },

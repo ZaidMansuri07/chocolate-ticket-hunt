@@ -35,6 +35,7 @@ Plain HTML, CSS and JavaScript with no build step.
 - `fonts/`: the Lilita One and Nunito fonts, hosted with the game (SIL Open Font License, see the `OFL-*.txt` files)
 - `privacy.html`, `terms.html`, `legal.css`: privacy policy and terms of use
 - `tools/build-crazygames.mjs`: makes the CrazyGames copy of the 3D game (see below)
+- `tools/cover.html`: cover art built from the game's own models; open it at the cover's size (1920×1080, 800×1200 or 800×800) and take a screenshot
 
 To run it locally, serve the folder with any static web server and open `index.html`.
 
@@ -56,7 +57,7 @@ npx wrangler d1 execute chocolate-ticket-hunt --remote --command "SELECT day, ev
 
 ## CrazyGames build
 
-`node tools/build-crazygames.mjs` writes `build/crazygames/` and `build/chocolate-ticket-hunt-crazygames.zip` (Windows, uses the built-in `tar`). That copy loads the CrazyGames SDK, tells it when play starts and stops, and uses its device type to pick keyboard or touch controls. It leaves out the play counts, the Classic 2D link, the privacy and terms links (CrazyGames has its own) and, while the game is on Basic Launch where ads are off, the Bonus button. Run `BONUS=1 node tools/build-crazygames.mjs` to keep the Bonus button once ads are allowed.
+`node tools/build-crazygames.mjs` writes `build/crazygames/` and `build/chocolate-ticket-hunt-crazygames.zip` (Windows, uses the built-in `tar`). That copy loads the CrazyGames SDK, tells it when play starts and stops, uses its device type to pick keyboard or touch controls, and saves through the SDK's Data module (so the game starts once the SDK is ready, and a logged-in player's factory follows them between devices). It leaves out the play counts, the Classic 2D link, the privacy and terms links (CrazyGames has its own) and, while the game is on Basic Launch where ads are off, the Bonus button. Run `BONUS=1 node tools/build-crazygames.mjs` to keep the Bonus button once ads are allowed.
 
 ## Privacy and terms
 

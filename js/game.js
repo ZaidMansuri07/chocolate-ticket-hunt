@@ -70,9 +70,11 @@ function fresh() {
     boost: { cashUntil: 0, luck: 0 }, rushes: 0 };
 }
 let s;
+// the CrazyGames copy saves through the SDK's Data module (see js/ads.js)
+const store = () => window.CTHPlatform ? CTHPlatform.store : localStorage;
 function load() {
   let d = null;
-  try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
+  try { d = JSON.parse(store().getItem(KEY) || 'null'); } catch (e) { }
   const f = fresh();
   s = d && d.up ? Object.assign(f, d) : f;
   s.up = Object.assign(upLevels(), s.up);
@@ -88,7 +90,7 @@ function saveNow() {
     s.carry = player.carry;
     s.pos = [+player.g.position.x.toFixed(2), +player.g.position.z.toFixed(2)];
   }
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { }
+  try { store().setItem(KEY, JSON.stringify(s)); } catch (e) { }
 }
 function log(t) { s.log.unshift(t); s.log.length = Math.min(s.log.length, 6); ui.dirty = true; }
 const doubleCash = () => s.played < s.boost.cashUntil;
@@ -1099,5 +1101,12 @@ $('play').focus();
 // small hook for automated tests and future tools
 window.CTH = { get s() { return s; }, player, workers, customers, rush, world, STATIONS, OFFERS,
   setSteps(n) { simSteps = Math.max(1, n | 0); },
-  teleport(id) { const f = STATIONS[id].front; player.g.position.set(f[0], 0, f[1]); player.vel.set(0, 0, 0); } };
+  teleport(id) { const f = STATIONS[id].front; player.g.position.set(f[0], 0, f[1]); player.vel.set(0, 0, 0); },
+  // move like the joystick (x right, y forward, -1..1) and hold the Action button (for scripted demos)
+  input(x, y, act) {
+    stickX = x; stickY = y;
+    const m = stick.getBoundingClientRect().width / 2 * .75;
+    $('knob').style.transform = x || y ? `translate(${x * m}px,${-y * m}px)` : '';
+    if (act !== undefined) { if (act && !actHeld) actPressed = true; actHeld = !!act; actBtn.classList.toggle('on', !!act); }
+  } };
 })();
