@@ -19,6 +19,7 @@ button,a.btn,a.ghost{font:inherit;color:inherit;cursor:pointer;text-decoration:n
 button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .btn{min-height:48px;border-radius:14px;border:0;padding:10px 18px;font-weight:800;background:var(--gold);color:#2a160e;box-shadow:0 4px 0 var(--gold2)}
+a.btn{color:#2a160e}
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--gold2)}
 .btn[disabled]{background:#5a3a2a;color:#b49580;box-shadow:0 4px 0 #3a2116;cursor:not-allowed}
 .ghost{min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(59,33,22,.92);padding:8px 14px;font-weight:700}
@@ -107,6 +108,20 @@ body.touch .keys .tp{display:block}
 .wardrobe button[disabled]{opacity:.5;cursor:not-allowed}
 .wardrobe .sw{width:22px;height:22px;border-radius:6px;flex:none;border:2px solid rgba(255,255,255,.4)}
 .wardrobe small{display:block;color:var(--mute);font-weight:700}
+.fx.robo{border-color:#7fd8ff;color:#bfefff}
+#giftBtn{border-color:var(--gold);color:var(--gold)}
+.prize{display:grid;gap:6px;text-align:left;margin:0 0 14px;padding:10px 12px;background:#2f1a11;border:1px solid var(--line);border-radius:14px;font-size:14px;color:var(--mute)}
+.prize b{color:var(--ink)}
+.code{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0 8px}
+.code[hidden]{display:none}
+.code label{flex-basis:100%;font-weight:800}
+.code input{font:inherit;font-weight:800;letter-spacing:.06em;text-transform:uppercase;text-align:center;min-height:48px;width:min(230px,100%);border-radius:12px;border:2px solid var(--line);background:#2a160e;color:var(--ink);padding:8px 12px;-webkit-user-select:text;user-select:text}
+.code input:focus{outline:3px solid var(--gold);outline-offset:2px}
+.code input::placeholder{color:#8a6a4a;letter-spacing:.02em}
+#giftMsg{margin:0 0 6px;font-weight:800}
+#giftMsg:empty{display:none}
+#giftMsg.ok{color:#9be7b4}
+#giftMsg.bad{color:#ffb3c9}
 @media(max-width:560px){
   #hud{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
   .chips{gap:5px}
@@ -162,6 +177,7 @@ body.touch #hands svg.wide{width:38px}
     <div class="row">
       <button class="btn" id="play">Play</button>
       <a class="ghost" href="classic.html">Classic 2D game</a>
+      <button class="ghost" id="giftBtn">Ideas &amp; gift</button>
     </div>
     <div class="row" style="margin-top:10px">
       <button class="ghost" id="quality">Graphics: high</button>
@@ -198,6 +214,31 @@ body.touch #hands svg.wide{width:38px}
     <div class="row"><button class="btn" id="closeBonus">Back to the floor</button></div>
   </div>
 </div>
+
+<!-- website only: the ideas form and gift codes (tools/build-crazygames.mjs removes this block) -->
+<div id="gift" class="overlay" role="dialog" aria-modal="true" aria-labelledby="giftTitle">
+  <div class="card">
+    <div class="awning"></div>
+    <h2 id="giftTitle">Share an idea, get a gift</h2>
+    <p>Tell us what to add or change in the game. When you send the form, you get a gift code for two things you can't buy in the game:</p>
+    <div class="prize">
+      <span><b>Inventor outfit</b>: a lime apron and inventor goggles.</span>
+      <span><b>Robo helper (beta)</b>: a free robot worker. It works for 2 minutes, then charges at its dock for 1 minute.</span>
+    </div>
+    <div class="row">
+      <a class="btn" id="formLink" href="https://docs.google.com/forms/d/e/1FAIpQLScaytDjwcMhScqSUSF7EnUEVgT0X_BhphNdPtKTMC49NuS_Tw/viewform" target="_blank" rel="noopener">Give an idea</a>
+      <button class="ghost" id="closeGift">Maybe later</button>
+    </div>
+    <form class="code" id="giftForm" autocomplete="off">
+      <label for="giftCode">Got a gift code?</label>
+      <input id="giftCode" maxlength="24" spellcheck="false" autocapitalize="characters" enterkeyhint="go" placeholder="CHOC-XXXX-XXXX">
+      <button class="btn">Redeem</button>
+    </form>
+    <p id="giftMsg" role="status"></p>
+    <p class="legal">The form runs on Google Forms and doesn't ask for your name or email. <a href="privacy.html#ideas">Privacy</a></p>
+  </div>
+</div>
+<!-- /website only -->
 
 <div id="modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="mTitle">
   <div class="card">

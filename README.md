@@ -55,9 +55,21 @@ To see the play counts:
 npx wrangler d1 execute chocolate-ticket-hunt --remote --command "SELECT day, event, n FROM counts ORDER BY day DESC, event"
 ```
 
+## Ideas form and gift code
+
+On the website, the 3D game's **Ideas & gift** button (also shown once, on a player's first visit) links to a Google Form for ideas and bug reports. The form collects no email addresses. After someone sends it, its confirmation message shows a gift code. Entering the code in the game unlocks the Inventor outfit and the Robo helper (beta), a free robot worker that works 2-minute shifts and then charges at its dock for 1 minute.
+
+The code isn't in this repository. `js/game.js` only holds its SHA-256 (`GIFT_HASH`), taken over the code in capitals without dashes or spaces. To change the code, put the new code in the form's confirmation message (Settings, then Presentation) and its hash in `GIFT_HASH`:
+
+```
+node -e "console.log(require('crypto').createHash('sha256').update(process.argv[1].toUpperCase().replace(/[^A-Z0-9]/g,'')).digest('hex'))" NEW-CODE-HERE
+```
+
+The check runs in the player's browser, so a determined player can get around it. That's fine for free cosmetic items.
+
 ## CrazyGames build
 
-`node tools/build-crazygames.mjs` writes `build/crazygames/` and `build/chocolate-ticket-hunt-crazygames.zip` (Windows, uses the built-in `tar`). That copy loads the CrazyGames SDK, tells it when play starts and stops, uses its device type to pick keyboard or touch controls, and saves through the SDK's Data module (so the game starts once the SDK is ready, and a logged-in player's factory follows them between devices). It leaves out the play counts, the Classic 2D link, the privacy and terms links (CrazyGames has its own) and, while the game is on Basic Launch where ads are off, the Bonus button. Run `BONUS=1 node tools/build-crazygames.mjs` to keep the Bonus button once ads are allowed.
+`node tools/build-crazygames.mjs` writes `build/crazygames/` and `build/chocolate-ticket-hunt-crazygames.zip` (Windows, uses the built-in `tar`). That copy loads the CrazyGames SDK, tells it when play starts and stops, uses its device type to pick keyboard or touch controls, and saves through the SDK's Data module (so the game starts once the SDK is ready, and a logged-in player's factory follows them between devices). It leaves out the play counts, the Classic 2D link, the privacy and terms links (CrazyGames has its own), the ideas form and gift codes (links out of the game aren't allowed there) and, while the game is on Basic Launch where ads are off, the Bonus button. Run `BONUS=1 node tools/build-crazygames.mjs` to keep the Bonus button once ads are allowed.
 
 ## Privacy and terms
 

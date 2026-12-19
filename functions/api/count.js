@@ -2,7 +2,7 @@
    Stores only the day, the event name and a running total. It never stores the
    visitor's IP address, browser details or anything else about them. */
 const EVENTS = new Set([
-  'open_3d', 'open_2d', 'play', 'bonus_open', 'ad_done',
+  'open_3d', 'open_2d', 'play', 'bonus_open', 'ad_done', 'idea_form', 'gift_redeem',
   'time_1', 'time_5', 'time_15', 'time_30', 'time_60', 'time_60p'
 ]);
 const SITE = 'https://chocolate-ticket-hunt.pages.dev';

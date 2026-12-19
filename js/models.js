@@ -136,7 +136,7 @@
     g.userData = { legs, arms, head, hands, body, aprons, hat: hatGroup, phase: Math.random() * 6 };
     return g;
   }
-  // hats: chef, party, top, crown, cap
+  // hats: chef, party, top, crown, cap, goggles (gift) and robo (the Robo helper's head)
   function buildHat(id, color) {
     const h = new T.Group();
     if (id === 'party') {
@@ -158,6 +158,24 @@
     } else if (id === 'cap') {
       const c = mesh(sph(.26, 12), mat(color || '#3a86ff'), 0, .1, -.01); c.scale.set(1, .6, 1); h.add(c);
       h.add(mesh(box(.3, .03, .2), mat(color || '#3a86ff'), 0, .1, .26));
+    } else if (id === 'goggles') {
+      // gift item: inventor goggles pushed up on the forehead, and a little antenna
+      const band = mesh(new T.TorusGeometry(.255, .03, 6, 24), mat('#5c321a'), 0, .12, 0, false);
+      band.rotation.x = Math.PI / 2; h.add(band);
+      for (const x of [-.1, .1]) {
+        const rim = mesh(cyl(.075, .075, .07, 14), mat('#c8733b'), x, .16, .2, false); rim.rotation.x = Math.PI / 2; h.add(rim);
+        const lens = mesh(cyl(.055, .055, .075, 14), mat('#7fd8ff', { emissive: '#1d5a70' }), x, .16, .205, false); lens.rotation.x = Math.PI / 2; h.add(lens);
+      }
+      h.add(mesh(cyl(.015, .015, .3, 6), mat('#8d99a6'), .08, .38, -.05, false));
+      h.add(mesh(sph(.05, 8), mat('#ff5d8f', { emissive: '#7a1030' }), .08, .55, -.05, false));
+    } else if (id === 'robo') {
+      // the Robo helper's head: a glowing visor, ear bolts and an antenna light
+      h.add(mesh(box(.42, .1, .12), mat('#1d2b36'), 0, .03, .19, false));
+      h.add(mesh(box(.36, .05, .02), mat('#7fd8ff', { emissive: '#2a8fb0' }), 0, .03, .255, false));
+      for (const x of [-.25, .25]) { const b = mesh(cyl(.06, .06, .06, 10), mat('#8d99a6'), x, 0, 0, false); b.rotation.z = Math.PI / 2; h.add(b); }
+      h.add(mesh(cyl(.015, .015, .26, 6), mat('#8d99a6'), 0, .36, 0, false));
+      h.userData.light = mesh(sph(.06, 10), mat('#7fd8ff'), 0, .52, 0, false);
+      h.add(h.userData.light);
     } else {
       const m = mat(color || '#ffffff');
       h.add(mesh(cyl(.21, .2, .26, 14), m, 0, .28, 0));

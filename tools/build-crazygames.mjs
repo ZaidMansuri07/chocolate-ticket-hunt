@@ -5,7 +5,8 @@
 // - loads the CrazyGames SDK; js/ads.js initialises it and reports gameplay start/stop
 // - saves through the SDK's Data module, so js/game.js starts once the SDK is ready
 //   (pick "Yes, using the Data Module from the CrazyGames SDK" when submitting)
-// - no links out of the game (CrazyGames rule): no Classic 2D button and no privacy/terms links
+// - no links out of the game (CrazyGames rule): no Classic 2D button, no privacy/terms links,
+//   and no ideas form or gift codes (so no welcome popup either)
 // - no play counts (js/stats.js is left out; CrazyGames has its own statistics)
 // - no Bonus button while ads are switched off during Basic Launch
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,10 +43,15 @@ swap('<script src="js/ads.js"></script>', '<script src="https://sdk.crazygames.c
 // the game reads its save at start, so it waits until the SDK (and its Data module) is ready
 swap('<script src="js/game.js"></script>', '<script>CTHPlatform.ready.then(function () { var g = document.createElement(\'script\'); g.src = \'js/game.js\'; document.body.appendChild(g); });</script>');
 swap('<a class="ghost" href="classic.html">Classic 2D game</a>', '');
+// no ideas form or gift codes: the form is on Google Forms, outside the game
+swap('\n      <button class="ghost" id="giftBtn">Ideas &amp; gift</button>', '');
+const webOnly = html.match(/<!-- website only:[\s\S]*?<!-- \/website only -->\n\n?/g) || [];
+if (webOnly.length !== 1) throw new Error('build-crazygames: expected 1 website-only block in index.html, found ' + webOnly.length);
+html = html.replace(webOnly[0], '');
 swap('<p class="legal"><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms &amp; credits</a></p>', '');
 swap('<a href="classic.html" style="color:var(--gold)">Play the classic 2D game</a> instead.', 'Try another browser, or turn on hardware acceleration in your browser settings.');
 if (!keepBonus) swap('</style>', '#bonusBtn{display:none!important}\n</style>');
-if (/classic\.html|privacy\.html|terms\.html|stats\.js/.test(html)) throw new Error('build-crazygames: a website-only link is left in index.html');
+if (/classic\.html|privacy\.html|terms\.html|stats\.js|docs\.google\.com|id="gift/.test(html)) throw new Error('build-crazygames: a website-only link is left in index.html');
 html = html.replace(/(["'])(?:js|lib|fonts)\//g, '$1'); // flat layout
 if (/["'](?:js|lib|fonts)\//.test(html)) throw new Error('build-crazygames: a folder path is left in index.html');
 writeFileSync(join(out, 'index.html'), html);

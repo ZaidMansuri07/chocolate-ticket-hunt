@@ -29,15 +29,24 @@ const APRONS = [
   { id: 'mint', name: 'Mint apron', color: '#2ec4b6', cost: 80 },
   { id: 'sky', name: 'Sky apron', color: '#3a86ff', cost: 120 },
   { id: 'grape', name: 'Grape apron', color: '#9b5de5', cost: 200 },
-  { id: 'gold', name: 'Gold apron', color: '#f5c542', cost: 750 }
+  { id: 'gold', name: 'Gold apron', color: '#f5c542', cost: 750 },
+  { id: 'inventor', name: 'Inventor apron', color: '#8ac926', cost: 0, gift: true }
 ];
 const HATS = [
   { id: 'chef', name: 'Chef hat', color: '#ffffff', cost: 0 },
   { id: 'cap', name: 'Baseball cap', color: '#3a86ff', cost: 60 },
   { id: 'party', name: 'Party hat', color: '#9b5de5', cost: 150 },
   { id: 'top', name: 'Top hat', color: '#1d1311', cost: 300 },
-  { id: 'crown', name: 'Crown', color: '#f5c542', cost: 1000 }
+  { id: 'crown', name: 'Crown', color: '#f5c542', cost: 1000 },
+  { id: 'goggles', name: 'Inventor goggles', color: '#c8733b', cost: 0, gift: true }
 ];
+// Gift for players who send an idea through the ideas form (website only). The code is not in
+// the source, only its SHA-256, taken over the code in capitals without dashes or spaces.
+const GIFT_HASH = '9586d9a1b105576e425fa324a8a356f8b60be1a051f98dc04a4c3d846cece817';
+const GIFT_ITEMS = ['inventor', 'goggles'];
+const WEB = !!$('gift'); // the CrazyGames build leaves out the ideas form and gift codes
+// the gift's Robo helper (beta) works in shifts: 2 minutes of work, then 1 minute at its dock
+const ROBO_WORK = 120, ROBO_CHARGE = 60, DOCK = [-6, 9];
 // route order; front = where an agent stands to work; box = collider [minx,minz,maxx,maxz,top]
 const STATIONS = {
   lot:   { name: 'Lot M',          front: [-12.3, -8.2], box: [-20.5, -15.5, -13.4, -9.4, 3.6], label: [-16.8, 4.6, -11.2] },
@@ -67,8 +76,11 @@ function fresh() {
     played: 0, sound: true, music: true, quality: 'high', log: ['The factory opens. Lot M has 1,000,000 bars and 5 golden tickets.'],
     up: upLevels(), carry: { kind: 'none' }, pos: [0, 2],
     wardrobe: { own: ['pink', 'chef'], apron: 'pink', hat: 'chef' },
-    boost: { cashUntil: 0, luck: 0 }, rushes: 0 };
+    boost: { cashUntil: 0, luck: 0 }, rushes: 0,
+    gift: false, giftSeen: false, robo: { t: 0 } };
 }
+// gift items stay owned, even after New game
+function giftItems() { if (s.gift) for (const id of GIFT_ITEMS) if (!s.wardrobe.own.includes(id)) s.wardrobe.own.push(id); }
 let s;
 // the CrazyGames copy saves through the SDK's Data module (see js/ads.js)
 const store = () => window.CTHPlatform ? CTHPlatform.store : localStorage;
@@ -80,7 +92,9 @@ function load() {
   s.up = Object.assign(upLevels(), s.up);
   s.wardrobe = Object.assign(fresh().wardrobe, s.wardrobe);
   s.boost = Object.assign(fresh().boost, s.boost);
+  s.robo = Object.assign(fresh().robo, s.robo);
   if (!s.carry || !s.carry.kind) s.carry = { kind: 'none' };
+  giftItems();
 }
 let saveT = 0;
 function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 300); }
@@ -387,6 +401,39 @@ function syncWorkers() {
   }
   while (workers.length > s.up.helper) { const w = workers.pop(); scene.remove(w.g); }
 }
+// the gift's Robo helper (beta): a robot worker on shifts. It doesn't count as a hired worker.
+let robo = null, dock = null;
+const ROBO_CYCLE = ROBO_WORK + ROBO_CHARGE;
+const roboWorking = () => s.robo.t < ROBO_WORK;
+const roboLeft = () => (roboWorking() ? ROBO_WORK : ROBO_CYCLE) - s.robo.t;
+const agents = () => robo ? [player, ...workers, robo] : [player, ...workers];
+function syncRobo() {
+  if (!s.gift || robo) return;
+  robo = makeAgent({ worker: true, coat: '#aeb8c2', apron: '#3a86ff', skin: '#c9d1d8', pants: '#5b6670', hat: 'robo' });
+  robo.robo = true; robo.slot = 3; robo.on = roboWorking();
+  // its own material: cached materials are shared, and this light changes colour
+  robo.light = robo.g.userData.hat.userData.light;
+  robo.light.material = new T.MeshBasicMaterial({ color: '#7fd8ff' });
+  robo.g.position.set(DOCK[0], 0, DOCK[1]);
+  refreshCarry(robo);
+  if (!dock) {
+    dock = new T.Group(); dock.position.set(DOCK[0], 0, DOCK[1]); scene.add(dock);
+    dock.add(M.mesh(M.cyl(.8, .8, .04, 24), M.mat('#1d2b36'), 0, .02, 0, false));
+    const glow = new T.Mesh(new T.RingGeometry(.8, .95, 32), new T.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: .8 }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = .045; dock.add(glow);
+    addLabel('Robo dock', [DOCK[0], 3.1, DOCK[1]], { scale: 2.2 });
+  }
+}
+function updateRobo(dt) {
+  s.robo.t = (s.robo.t + dt) % ROBO_CYCLE;
+  const on = roboWorking();
+  if (on !== robo.on) {
+    robo.on = on;
+    log(on ? 'The Robo helper is charged and back at work.' : 'The Robo helper goes to its dock to charge.');
+  }
+  updateWorker(robo, dt, on ? null : DOCK);
+  robo.light.material.color.set(on ? '#7fd8ff' : Math.sin(performance.now() / 250) > 0 ? '#ffb02e' : '#5a3a00');
+}
 function dressPlayer() {
   const ap = APRONS.find(x => x.id === s.wardrobe.apron) || APRONS[0];
   M.dress(player.g, ap.color, s.wardrobe.hat);
@@ -539,7 +586,7 @@ function unwrap(a, i) {
     b.t = true; s.tickets++;
     const prize = 250 * s.tickets;
     s.money += prize; s.earned += prize;
-    log(`Golden ticket #${s.tickets} found in bar ${fmt(s.opened)}${a.worker ? ' by a worker' : ''}! +${money(prize)}`);
+    log(`Golden ticket #${s.tickets} found in bar ${fmt(s.opened)}${a.robo ? ' by the Robo helper' : a.worker ? ' by a worker' : ''}! +${money(prize)}`);
     refreshCarry(a);
     sfx.ticket(); confetti(p);
     floatAt(p, 'TICKET!');
@@ -676,6 +723,7 @@ $('wardrobe').addEventListener('click', e => {
   const item = (kind === 'apron' ? APRONS : HATS).find(x => x.id === id);
   const W = s.wardrobe;
   if (!W.own.includes(id)) {
+    if (item.gift) { closeOverlay('panel'); openGift(false); return; } // gift items come with the gift code
     if (s.money < item.cost) return;
     s.money -= item.cost; W.own.push(id);
     log(`Bought the ${item.name}.`); sfx.buy();
@@ -705,10 +753,11 @@ function renderUI() {
     btn.disabled = maxed || s.money < c;
   });
   const W = s.wardrobe;
-  $('wardrobe').innerHTML = [...APRONS.map(x => ['apron', x]), ...HATS.map(x => ['hat', x])].map(([kind, x]) => {
+  // gift items show where gift codes can be used (the website), or once they're owned
+  $('wardrobe').innerHTML = [...APRONS.map(x => ['apron', x]), ...HATS.map(x => ['hat', x])].filter(([, x]) => !x.gift || WEB || W.own.includes(x.id)).map(([kind, x]) => {
     const own = W.own.includes(x.id), on = W[kind] === x.id;
-    const sub = on ? 'Wearing' : own ? 'Wear it' : money(x.cost);
-    return `<button data-wear="${kind}:${x.id}" class="${on ? 'on' : ''}" ${!own && s.money < x.cost ? 'disabled' : ''}><span class="sw" style="background:${x.color}"></span><span>${x.name}<small>${sub}</small></span></button>`;
+    const sub = on ? 'Wearing' : own ? 'Wear it' : x.gift ? 'Gift code' : money(x.cost);
+    return `<button data-wear="${kind}:${x.id}" class="${on ? 'on' : ''}" ${!own && !x.gift && s.money < x.cost ? 'disabled' : ''}><span class="sw" style="background:${x.color}"></span><span>${x.name}<small>${sub}</small></span></button>`;
   }).join('');
   $('log').innerHTML = s.log.map(() => '<li></li>').join('');
   [...$('log').children].forEach((li, i) => li.textContent = s.log[i]);
@@ -743,6 +792,7 @@ function renderEffects() {
   if (rush.active) fx.push(`<div class="fx rush">Rush order · ${clock(rush.left)} · 2× pay</div>`);
   if (doubleCash()) fx.push(`<div class="fx gold">Double cash · ${clock((s.boost.cashUntil - s.played) / 1000)}</div>`);
   if (s.boost.luck > 0 && s.tickets < TICKETS) fx.push(`<div class="fx gold">Lucky bars · ${s.boost.luck} left</div>`);
+  if (robo) fx.push(`<div class="fx robo">Robo helper · ${roboWorking() ? 'working' : 'charging'} · ${clock(roboLeft())}</div>`);
   const h = fx.join('');
   if (h !== ui.fxHtml) { ui.fxHtml = h; $('effects').innerHTML = h; }
 }
@@ -781,15 +831,22 @@ function updateEdge(nx) {
 
 /* ---------- popups ---------- */
 const TICKET_ART = `<svg class="big-ticket" viewBox="0 0 220 110" aria-hidden="true"><rect x="6" y="6" width="208" height="98" rx="10" fill="#f5c542" stroke="#b8860b" stroke-width="5"/><rect x="18" y="18" width="184" height="74" rx="6" fill="none" stroke="#b8860b" stroke-width="2" stroke-dasharray="6 5"/><circle cx="6" cy="55" r="12" fill="#3b2116"/><circle cx="214" cy="55" r="12" fill="#3b2116"/><text x="110" y="62" text-anchor="middle" font-family="Lilita One,sans-serif" font-size="24" fill="#6b4500">GOLDEN TICKET</text></svg>`;
-const OVERLAYS = ['modal', 'panel', 'menu', 'bonus'];
-const overlayOpen = () => OVERLAYS.some(id => $(id).classList.contains('show')) || CTHAds.busy;
+const OVERLAYS = ['modal', 'panel', 'menu', 'bonus', 'gift'].filter(id => $(id));
+const shown = id => !!$(id) && $(id).classList.contains('show');
+const overlayOpen = () => OVERLAYS.some(shown) || CTHAds.busy;
+const focusFirst = id => { const f = $(id).querySelector('button:not([disabled]),a'); f && f.focus(); };
 function openOverlay(id) {
   releaseInput();
   $(id).classList.add('show');
   if (id === 'bonus') renderBonus();
-  const f = $(id).querySelector('button:not([disabled]),a'); f && f.focus();
+  focusFirst(id);
 }
-function closeOverlay(id) { $(id).classList.remove('show'); if (document.activeElement) document.activeElement.blur(); last = performance.now(); }
+function closeOverlay(id) {
+  $(id).classList.remove('show');
+  if (document.activeElement) document.activeElement.blur();
+  last = performance.now();
+  if (id !== 'menu' && shown('menu')) focusFirst('menu'); // the gift popup can open over the menu
+}
 function modal(title, text, btns) {
   $('mArt').innerHTML = TICKET_ART;
   $('mTitle').textContent = title; $('mText').textContent = text;
@@ -813,16 +870,54 @@ function showTicket(prize) {
   }
 }
 function newGame() {
-  const keep = { sound: s.sound, music: s.music, quality: s.quality };
+  const keep = { sound: s.sound, music: s.music, quality: s.quality, gift: s.gift, giftSeen: s.giftSeen };
   s = Object.assign(fresh(), keep);
+  giftItems();
   player.carry = { kind: 'none' }; player.busy = null; refreshCarry(player);
   player.g.position.set(s.pos[0], 0, s.pos[1]);
   dressPlayer();
   syncWorkers();
+  if (robo) { robo.carry = { kind: 'none' }; robo.busy = null; robo.on = roboWorking(); refreshCarry(robo); robo.g.position.set(DOCK[0], 0, DOCK[1]); }
   world.clear(b => b.life > 0);
   rush.active = false; rush.next = 35;
   updateTrophies();
   ui.dirty = true; renderUI(); saveNow();
+}
+
+/* ---------- ideas form and gift code (website only) ---------- */
+function openGift(welcome) {
+  renderGift();
+  $('closeGift').textContent = welcome ? 'Maybe later' : 'Back';
+  openOverlay('gift');
+}
+function giftMsg(text, kind) { const m = $('giftMsg'); m.textContent = text; m.className = kind || ''; }
+function renderGift() {
+  $('giftForm').hidden = s.gift;
+  giftMsg(s.gift ? 'Your gift is unlocked! Change outfits in the Wardrobe at the Upgrade board. The Robo helper works on the factory floor.' : '', 'ok');
+}
+async function redeem(code) {
+  const norm = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!norm) return;
+  let hex;
+  try {
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
+    hex = [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) { giftMsg("This browser can't check gift codes. Please try another browser.", 'bad'); return; }
+  if (hex !== GIFT_HASH) { giftMsg("That code doesn't work. Check it and try again.", 'bad'); sfx.nope(); return; }
+  s.gift = true; giftItems(); syncRobo();
+  s.wardrobe.apron = 'inventor'; s.wardrobe.hat = 'goggles'; dressPlayer();
+  log('Gift unlocked: the Inventor outfit and the Robo helper (beta)!');
+  sfx.bonus(); ui.dirty = true; saveNow();
+  window.CTHStats && CTHStats.count('gift_redeem', true);
+  $('giftCode').value = '';
+  renderGift();
+  focusFirst('gift');
+}
+if (WEB) {
+  $('giftBtn').addEventListener('click', () => openGift(false));
+  $('closeGift').addEventListener('click', () => closeOverlay('gift'));
+  $('giftForm').addEventListener('submit', e => { e.preventDefault(); redeem($('giftCode').value); });
+  $('formLink').addEventListener('click', () => window.CTHStats && CTHStats.count('idea_form', true));
 }
 
 /* ================= input ================= */
@@ -839,12 +934,14 @@ const isMenuKey = k => k === 'escape' || k === 'p';
 document.addEventListener('keydown', e => {
   const k = keyOf(e);
   if (CTHAds.busy) return;
+  // typing a gift code: keys go into the box, not to the game (Esc still closes the popup)
+  if (e.target instanceof HTMLInputElement && k !== 'escape') return;
   if ($('modal').classList.contains('show')) {
     if (k === 'escape') { e.preventDefault(); $('mBtns').firstChild.click(); }
     else if (k === 'tab') trapTab(e, 'mBtns');
     return;
   }
-  for (const id of ['panel', 'bonus']) if ($(id).classList.contains('show')) { if (k === 'escape' || (k === 'e' && id === 'panel')) { e.preventDefault(); closeOverlay(id); } return; }
+  for (const id of ['panel', 'bonus', 'gift']) if (shown(id)) { if (k === 'escape' || (k === 'e' && id === 'panel')) { e.preventDefault(); closeOverlay(id); } return; }
   if ($('menu').classList.contains('show')) { if (isMenuKey(k) && started) { e.preventDefault(); closeOverlay('menu'); } return; }
   if (isMenuKey(k)) { openOverlay('menu'); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -915,7 +1012,7 @@ $('closeBonus').addEventListener('click', () => closeOverlay('bonus'));
 $('sound').addEventListener('click', e => { s.sound = !s.sound; A.setSound(s.sound); ui.dirty = true; save(); e.currentTarget.blur(); });
 $('music').addEventListener('click', () => { s.music = !s.music; A.setMusic(s.music && started); ui.dirty = true; renderUI(); save(); });
 $('quality').addEventListener('click', () => { setQuality(s.quality === 'high' ? 'low' : 'high'); autoQ.done = true; save(); });
-$('reset').addEventListener('click', () => { closeOverlay('menu'); modal('Start over?', 'Your cash, upgrades, workers, outfits and tickets will be cleared.', [['Yes, new game', () => { newGame(); }], ['Cancel', null, true]]); });
+$('reset').addEventListener('click', () => { closeOverlay('menu'); modal('Start over?', 'Your cash, upgrades, workers, bought outfits and tickets will be cleared.', [['Yes, new game', () => { newGame(); }], ['Cancel', null, true]]); });
 
 /* ================= main loop ================= */
 const camPos = new T.Vector3(), camLook = new T.Vector3();
@@ -979,15 +1076,18 @@ function updatePlayer(dt) {
   if (ui.hintHold > 0) ui.hintHold -= dt; else setHint(playerHint(near));
   return nx;
 }
-function updateWorker(w, dt) {
+// park: a spot to walk to and wait at instead of working (the Robo helper's dock)
+function updateWorker(w, dt, park) {
   const p = w.g.position;
   if (w.busy) { stepBusy(w, dt); w.speed = 0; M.animate(w.g, dt, 0, w.carry.kind !== 'none', true); turn(w, dt); return; }
-  const st = STATIONS[nextStation(w)];
-  const off = (w.slot - 1) * .7, tx = st.front[0] + (st.id === 'pack' ? 0 : off), tz = st.front[1] + (st.id === 'pack' ? off : 0);
+  const st = park ? null : STATIONS[nextStation(w)];
+  const off = (w.slot - 1) * .7;
+  const tx = park ? park[0] : st.front[0] + (st.id === 'pack' ? 0 : off), tz = park ? park[1] : st.front[1] + (st.id === 'pack' ? off : 0);
   const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
-  if (d < .25 || (d < 1.2 && distToStation(p, st) < 1.3)) {
+  if (park ? d < .2 : d < .25 || (d < 1.2 && distToStation(p, st) < 1.3)) {
     w.vel.set(0, 0, 0);
-    if (!tryAct(w, st)) w.speed = 0;
+    if (park) { w.speed = 0; w.face = 0; } // waiting: stand still and face the camera
+    else if (!tryAct(w, st)) w.speed = 0;
   } else {
     // keep heading for the detour corner we picked until we reach it
     if (w.wp && Math.hypot(w.wp[0] - p.x, w.wp[1] - p.z) < .3) { w.lastWp = w.wp; w.wp = null; }
@@ -1003,7 +1103,7 @@ function updateWorker(w, dt) {
     collide(p, .42);
     w.face = Math.atan2(ex, ez);
   }
-  for (const o of [player, ...workers]) {
+  for (const o of agents()) {
     if (o === w) continue;
     const ox = p.x - o.g.position.x, oz = p.z - o.g.position.z, od = Math.hypot(ox, oz);
     if (od < .75 && od > 1e-4) { p.x += ox / od * (.75 - od) * .5; p.z += oz / od * (.75 - od) * .5; }
@@ -1060,7 +1160,8 @@ function frame(now) {
     s.played += dt * 1000;
     nx = updatePlayer(dt);
     for (const w of workers) updateWorker(w, dt);
-    const pushers = [player, ...workers].map(a => ({ x: a.g.position.x, z: a.g.position.z, r: .45, h: 1.2, vx: a.vel.x, vz: a.vel.z }));
+    if (robo) updateRobo(dt);
+    const pushers = agents().map(a => ({ x: a.g.position.x, z: a.g.position.z, r: .45, h: 1.2, vx: a.vel.x, vz: a.vel.z }));
     world.step(dt, pushers);
     updateCustomers(dt);
     updateRush(dt);
@@ -1088,6 +1189,7 @@ player.g.position.set(s.pos[0], 0, s.pos[1]);
 dressPlayer();
 refreshCarry(player);
 syncWorkers();
+syncRobo();
 updateTrophies();
 setQuality(s.quality || 'high');
 for (let i = 0; i < 2; i++) spawnCustomer();
@@ -1102,9 +1204,11 @@ addEventListener('pagehide', saveNow);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => rushSign.userData.set('RUSH!')).then(() => labels.forEach(o => o.l.userData.set(o.l === lotSign ? 'LOT M' : o.text, o.l === lotSign ? fmt(s.lot) + ' bars' : o.sub)));
 requestAnimationFrame(frame);
 $('play').focus();
+// first visit to the website: tell the player about the ideas form and its gift
+if (WEB && !s.giftSeen) { s.giftSeen = true; save(); openGift(true); }
 
 // small hook for automated tests and future tools
-window.CTH = { get s() { return s; }, player, workers, customers, rush, world, STATIONS, OFFERS,
+window.CTH = { get s() { return s; }, get robo() { return robo; }, roboWorking, DOCK, player, workers, customers, rush, world, STATIONS, OFFERS,
   setSteps(n) { simSteps = Math.max(1, n | 0); },
   teleport(id) { const f = STATIONS[id].front; player.g.position.set(f[0], 0, f[1]); player.vel.set(0, 0, 0); },
   // move like the joystick (x right, y forward, -1..1) and hold the Action button (for scripted demos)
